@@ -1,6 +1,6 @@
-# License to Map
+# Eyes Only
 
-*Competitor intel, eyes only.* (Formerly "Strategic Group Finder".)
+*Competitor intel, classified.* (Formerly "Strategic Group Finder".)
 
 **Live tool:** https://uncleclaudesnephew.github.io/competitor-mapping-tool/
 

@@ -1,4 +1,4 @@
-/* License to Map: UI. Reads CMT.industries, runs CMTStats.analyze, draws everything. */
+/* Eyes Only: UI. Reads CMT.industries, runs CMTStats.analyze, draws everything. */
 (function () {
   'use strict';
   const S = window.CMTStats;
