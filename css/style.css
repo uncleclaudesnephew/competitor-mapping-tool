@@ -167,3 +167,6 @@ table.heat th { text-align: center; background: #fff; }
   table.data { font-size: 10px; }
   .scroll-x { overflow: visible; }
 }
+table.data.evidence td { vertical-align: top; font-size: 13px; line-height: 1.45; }
+table.data.evidence td:first-child { width: 150px; }
+table.data.evidence td:nth-child(2) { width: 32%; }

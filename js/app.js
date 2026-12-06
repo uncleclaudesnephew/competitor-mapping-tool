@@ -123,6 +123,7 @@
     renderGroups(ind, b, res);
     renderHeatmap(ind, b, res);
     renderSilChart(res);
+    renderElbow(res);
     renderScree(res);
     renderRobust(ind, b, res);
     renderTable(ind, b, res);
@@ -476,6 +477,25 @@
     $('#silChart').innerHTML = columnChart(res.byK.map(r => ({ x: r.k, v: r.silhouette })), { highlight: d => d.x === res.k, xFmt: x => 'k=' + x, label: 'Silhouette by k' }) +
       `<p class="note">Dark bar = the k used (${res.k}). Best by silhouette: k = ${res.bestK} (${res.byK.find(r => r.k === res.bestK).silhouette.toFixed(2)}). Rough guide: above 0.5 strong structure, 0.25 to 0.5 real but overlapping groups, below 0.25 weak.</p>`;
   }
+  // Elbow: share of variation explained by the grouping, and where the gain from one more group drops most sharply.
+  function elbowInfo(res) {
+    const Z = res.prep.Z, tss = Z.reduce((t, r) => t + r.reduce((u, v) => u + v * v, 0), 0);
+    const rows = res.byK.map(r => ({ k: r.k, share: 1 - r.sse / tss }));
+    const gains = rows.map((r, i) => (i ? r.share - rows[i - 1].share : null));
+    let elbowK = null, best = Infinity;
+    for (let i = 1; i < rows.length - 1; i++) {
+      const ratio = gains[i + 1] / gains[i];
+      if (gains[i] > 0 && ratio < best) { best = ratio; elbowK = rows[i].k; }
+    }
+    return { rows, gains, elbowK, tss };
+  }
+  function renderElbow(res) {
+    const e = elbowInfo(res);
+    const g = k => { const i = e.rows.findIndex(r => r.k === k); return i > 0 ? Math.round(e.gains[i] * 100) : null; };
+    const agree = e.elbowK === res.bestK;
+    $('#elbowChart').innerHTML = columnChart(e.rows.map(r => ({ x: r.k, v: r.share * 100 })), { highlight: d => d.x === res.k, yFmt: v => Math.round(v) + '%', xFmt: x => 'k=' + x, label: 'Variation explained by k groups' }) +
+      `<p class="note">Gain from each extra group: ${e.rows.slice(1).map((r, i) => `${r.k - 1}→${r.k} +${Math.round(e.gains[i + 1] * 100)} pts`).join(', ')}. The gain shrinks most sharply after k = ${e.elbowK}${e.elbowK ? ` (${g(e.elbowK)} pts to get there, ${g(e.elbowK + 1)} for the next group)` : ''}. ${agree ? 'This agrees with the silhouette choice.' : `The silhouette prefers k = ${res.bestK}; the elbow is a softer guide, so the silhouette makes the call.`}</p>`;
+  }
   function renderScree(res) {
     const ev = res.pca.explained;
     let cum = 0;
@@ -559,28 +579,74 @@
 
   // ---------- method ----------
   function renderMethod(ind, b, res) {
+    const S = window.CMTStats;
     const logs = b.attrs.filter(a => a.log).map(a => a.short || a.label);
     const ordinal = b.attrs.filter(a => a.scale === 'ordinal' || a.fmt === 'yn').map(a => a.short || a.label);
     const imp = res.prep.imputed.length;
+    const pct = v => Math.round(v * 100) + '%';
+    const ex = res.pca.explained, shown = ex[0] + (ex[1] || 0);
+    // evidence: skew before/after log
+    const skewRows = b.attrs.map((a, j) => {
+      const before = res.skew[j];
+      const after = S.skewness(res.prep.transformed.map(r => r[j]).filter(v => v !== null && isFinite(v)));
+      return { a, before, after };
+    });
+    const logEv = skewRows.filter(r => r.a.log).map(r => `${esc(r.a.short || r.a.label)} ${r.before.toFixed(1)} → ${r.after.toFixed(1)}`);
+    // does the grouping hinge on the log transforms? re-cluster with none, same k
+    let noLogARI = null;
+    if (logs.length) {
+      const prepNL = S.prepare(b.rows, b.attrs.map(a => Object.assign({}, a, { log: false })));
+      noLogARI = S.ari(res.labels, S.kmeans(prepNL.Z, res.k, { restarts: 50 }).labels);
+    }
+    // evidence: unit spread before standardizing
+    const sds = b.attrs.map((a, j) => ({ a, sd: res.prep.sds[j] }));
+    const sdMax = sds.reduce((m, x) => (x.sd > m.sd ? x : m)), sdMin = sds.reduce((m, x) => (x.sd < m.sd ? x : m));
+    // evidence: correlations between attributes
+    const Z = res.prep.Z, n = Z.length, pairs = [];
+    for (let i = 0; i < b.attrs.length; i++) for (let j = i + 1; j < b.attrs.length; j++) {
+      let s = 0; for (let r = 0; r < n; r++) s += Z[r][i] * Z[r][j];
+      pairs.push({ a: b.attrs[i], b: b.attrs[j], r: s / (n - 1) });
+    }
+    pairs.sort((x, y) => Math.abs(y.r) - Math.abs(x.r));
+    const top = pairs[0];
+    const dims = {}; b.attrs.forEach(a => { if (a.dimension) (dims[a.dimension] = dims[a.dimension] || []).push(a.short || a.label); });
+    const dimList = Object.entries(dims);
+    const repeated = dimList.filter(([, v]) => v.length > 1);
+    const drops = res.dropOne.slice().sort((x, y) => x.ari - y.ari);
+    const e = elbowInfo(res);
+    const lowFid = res.mapFidelity.map((f, i) => [f, i]).filter(([f]) => f < 0.5).sort((x, y) => x[0] - y[0]).map(([f, i]) => `${esc(b.rows[i].name)} (${pct(f)})`);
+    const estCount = b.rows.reduce((t, r) => t + b.attrs.filter(a => { const s = cellSource(r.c, a); return s && /^est/i.test(s.note); }).length, 0);
+    const cells = b.rows.length * b.attrs.length;
     $('#method').innerHTML = `<div class="method">
 <h3>What the tool does, step by step</h3>
 <ol>
 <li><b>Transform.</b> Skewed attributes (${logs.length ? esc(logs.join(', ')) : 'none here'}) are log-transformed, so one giant does not stretch the scale and squash everyone else together.</li>
-<li><b>Standardize.</b> Each attribute is converted to z-scores (mean 0, SD 1). Otherwise the attribute with the biggest units, like dollars of revenue, would dominate every distance.${imp ? ` ${imp} missing value${imp > 1 ? 's were' : ' was'} filled with the attribute median (shaded in the table).` : ''}</li>
-<li><b>PCA picks the axes.</b> Principal component analysis on the correlation matrix finds the direction of greatest variation (PC1) and the next one at right angles to it (PC2). Nobody chooses the axes; they are whatever combination of attributes spreads the competitors out the most. Here they capture ${Math.round((res.pca.explained[0] + (res.pca.explained[1] || 0)) * 100)}% of the variation.</li>
-<li><b>k-means finds the groups.</b> k-means with k-means++ starts and 100 restarts runs on <i>all</i> ${b.attrs.length} standardized attributes, not just the two map axes, so the 2-D picture cannot decide the groups. k is the value from 2 to ${res.kMax} with the highest mean silhouette, unless you override it.</li>
+<li><b>Standardize.</b> Each attribute is converted to z-scores (mean 0, SD 1).${imp ? ` ${imp} missing value${imp > 1 ? 's were' : ' was'} filled with the attribute median (shaded in the table).` : ''}</li>
+<li><b>PCA picks the axes.</b> Principal component analysis on the correlation matrix finds the direction of greatest variation (PC1) and the next one at right angles to it (PC2). Nobody chooses the axes.</li>
+<li><b>k-means finds the groups.</b> k-means (k-means++ starts, 100 restarts, fixed seed so results repeat) runs on <i>all</i> ${b.attrs.length} standardized attributes, not just the two map axes, so the 2-D picture cannot decide the groups.</li>
 <li><b>Check the groups.</b> Ward hierarchical clustering cross-checks k-means, 200 bootstrap resamples measure stability, and dropping each attribute in turn shows what drives the result.</li>
 </ol>
-<h3>Why PCA and k-means together</h3>
-<p>PCA alone gives honest axes but no boundaries, so someone would still circle the groups by eye. k-means alone gives groups but no picture. Together, the data picks both the axes and the groups. PCA is preferred over picking two attributes because the attributes are correlated, so any two raw attributes repeat information and hide the rest. k-means is preferred over hierarchical clustering as the main method because it optimizes a clear objective (tight groups) and is stable with this many competitors. Ward is kept as a check because it builds groups differently and makes no use of random starts.</p>
+<h3>Each choice, and the evidence for it</h3>
+<table class="data evidence"><thead><tr><th class="name">Choice</th><th class="name">Why</th><th class="name">Evidence from this data</th></tr></thead><tbody>
+<tr><td class="name"><b>Attributes</b></td><td class="name">One or more measurable attributes for each strategic dimension, read from public sources so anyone can check them.</td><td class="name">${dimList.length ? dimList.map(([d, v]) => `${esc(d)}: ${esc(v.join(', '))}`).join('; ') : b.attrs.map(a => esc(a.short || a.label)).join(', ')}.</td></tr>
+<tr><td class="name"><b>Log transform</b></td><td class="name">A few very large values would otherwise set the scale for everyone, and gaps in size, price or age are proportional: twice as big is the same step at any level.</td><td class="name">${logEv.length ? 'Skewness before → after log: ' + logEv.join('; ') + ' (0 = symmetric; beyond ±1 = strongly skewed). Re-clustering with no log transforms at the same k gives ARI ' + noLogARI.toFixed(2) + (noLogARI >= 0.8 ? ', so the groups do not hinge on this choice.' : ', so this choice matters: compare both before relying on a boundary.') : 'No attribute is flagged for log here.'}</td></tr>
+<tr><td class="name"><b>Standardize (z-scores)</b></td><td class="name">Distances should not depend on units.</td><td class="name">Before standardizing, ${esc(sdMax.a.short || sdMax.a.label)} has a standard deviation ${(sdMax.sd / sdMin.sd).toFixed(0)}× that of ${esc(sdMin.a.short || sdMin.a.label)} (in the units the analysis uses, after any log), so it alone would decide most distances.</td></tr>
+<tr><td class="name"><b>Equal weights</b></td><td class="name">No attribute is assumed more important in advance; after z-scores each gets the same say.</td><td class="name">Strongest correlation between two attributes: ${esc(top.a.short || top.a.label)} and ${esc(top.b.short || top.b.label)}, r = ${top.r.toFixed(2)}. ${Math.abs(top.r) >= 0.9 ? 'That is high enough to count as one attribute twice; consider dropping one.' : 'No pair is above 0.9, so none is a duplicate'}${repeated.length ? `, but ${repeated.map(([d, v]) => `${esc(d.toLowerCase())} is measured ${v.length === 2 ? 'twice' : v.length + ' times'} (${esc(v.join(' and '))})`).join('; ')}, so ${repeated.length > 1 ? 'each of those dimensions carries' : 'it carries'} about ${repeated.length > 1 || repeated[0][1].length === 2 ? 'double' : 'extra'} weight` : ''}. Dropping each attribute in turn (How sure are we? tab) moves the groups most when ${esc(drops[0].label.toLowerCase())} is removed (ARI ${drops[0].ari.toFixed(2)}).</td></tr>
+<tr><td class="name"><b>PCA for the axes</b></td><td class="name">The attributes are correlated, so any two raw attributes repeat information. PCA builds two uncorrelated axes that hold as much of the variation as possible.</td><td class="name">PC1 explains ${pct(ex[0])} and PC2 ${pct(ex[1] || 0)}: ${pct(shown)} of all variation on one flat map. Eigenvalues ${res.pca.values.slice(0, 3).map(v => v.toFixed(2)).join(', ')}; only components above 1.0 carry more than one attribute's worth.</td></tr>
+<tr><td class="name"><b>k-means for the groups</b></td><td class="name">It minimizes within-group spread, a clear objective, and works well at this size. Ward clustering, which builds groups a different way, is the check.</td><td class="name">Ward agrees with k-means at ARI ${res.wardARI.toFixed(2)} (1 = identical). Bootstrap stability by group: ${res.groupStability.map((s, g) => `G${g + 1} ${s === null ? 'n/a' : pct(s)}`).join(', ')}.</td></tr>
+<tr><td class="name"><b>Number of groups, k = ${res.k}</b></td><td class="name">Two independent checks rather than a guess.</td><td class="name">Silhouette is highest at k = ${res.bestK} (${res.byK.find(r => r.k === res.bestK).silhouette.toFixed(2)}; next best ${res.byK.filter(r => r.k !== res.bestK).sort((x, y) => y.silhouette - x.silhouette)[0].k} at ${res.byK.filter(r => r.k !== res.bestK).sort((x, y) => y.silhouette - x.silhouette)[0].silhouette.toFixed(2)}). The elbow bends most at k = ${e.elbowK}, where ${pct(e.rows.find(r => r.k === e.elbowK).share)} of the variation is between groups. ${e.elbowK === res.bestK ? 'Both checks agree.' : 'The checks disagree, so treat the boundary as soft.'}</td></tr>
+</tbody></table>
 <h3>Limits, stated plainly</h3>
 <ul>
-<li><b>Small sample.</b> With ${b.rows.length} competitors, one added or removed brand can move a group boundary. The stability scores show where that matters.</li>
-<li><b>The attributes are a choice.</b> The groups can only reflect what was measured. Untick a column to see how much the map depends on it.</li>
-${ordinal.length ? `<li><b>Coded scales.</b> ${esc(ordinal.join(', '))} ${ordinal.length > 1 ? 'are' : 'is a'} coded score${ordinal.length > 1 ? 's' : ''}, treated as evenly spaced numbers. That is an approximation.</li>` : ''}
-<li><b>k-means assumptions.</b> k-means looks for round groups of similar spread and gives every competitor a group, even a true outlier. A one-member group usually means "outlier", not "strategic group".</li>
-<li><b>The map is a projection.</b> PCA keeps ${Math.round((res.pca.explained[0] + (res.pca.explained[1] || 0)) * 100)}% of the variation. The rest is invisible on the map, so two markers that look close can still differ on the other components.</li>
-<li><b>Point-in-time public data.</b> Values come from public sources on the dates shown. Some are estimates and are labelled "est" in the table.</li>
+<li><b>Small sample.</b> ${b.rows.length} competitors. One added or removed brand can move a boundary; ${res.groupStability.some(s => s !== null && s < 0.75) ? `group${res.groupStability.filter(s => s !== null && s < 0.75).length > 1 ? 's' : ''} ${res.groupStability.map((s, g) => (s !== null && s < 0.75 ? 'G' + (g + 1) : null)).filter(Boolean).join(', ')} held together in under 75% of resamples, so read ${res.groupStability.filter(s => s !== null && s < 0.75).length > 1 ? 'them' : 'it'} as a loose cluster` : 'every group held together in at least 75% of resamples'}.</li>
+<li><b>Estimates.</b> ${estCount ? `${estCount} of ${cells} values could not be read from any source and ${estCount > 1 ? 'are estimates' : 'is an estimate'} (marked est; the note says how it was set).` : `All ${cells} values come from a linked source.`} Some sourced values are dated or sampled; the source note says so.</li>
+${ordinal.length ? `<li><b>Coded scales.</b> ${esc(ordinal.join(', '))} ${ordinal.length > 1 ? 'are' : 'is a'} judgement-coded score${ordinal.length > 1 ? 's' : ''} treated as evenly spaced numbers. The rules are in the attribute definitions, but a different coder could score some brands one step differently.</li>` : ''}
+<li><b>PCA is linear.</b> It only finds straight-line combinations of attributes. A curved or threshold relationship (e.g. price mattering only above a certain level) is flattened.</li>
+<li><b>k-means assumes round groups.</b> It looks for compact groups of similar spread and forces every competitor into one, even a true outlier. ${res.silhouette.values.some(v => v < 0) ? 'Negative silhouette (sits nearer another group): ' + res.silhouette.values.map((v, i) => [v, i]).filter(([v]) => v < 0).map(([v, i]) => esc(b.rows[i].name)).join(', ') + '.' : 'No competitor has a negative silhouette here.'}</li>
+<li><b>The map loses ${pct(1 - shown)} of the variation.</b> ${lowFid.length ? 'Poorly represented on the 2-D map (share of their profile shown): ' + lowFid.join(', ') + '. Their true neighbours are in the Data and Group profiles tabs.' : 'Every competitor has at least half of its profile on the map.'}</li>
+<li><b>Snapshot in time.</b> ${esc(ind.collected ? 'Data collected ' + ind.collected + '.' : 'Values are from the dates of the linked sources.')} The values will change, and one map cannot show where a competitor is heading.</li>
+<li><b>What is not measured.</b> ${esc(ind.unmeasured || 'Anything not in the table, such as marketing spend or margins')} ${ind.unmeasured ? 'are' : 'is'} not in the data, so groups that differ only on those cannot appear.</li>
+<li><b>Which competitors.</b> The list of competitors is a choice. ${esc(ind.selection || 'Leaving out a whole segment changes what "average" means for every z-score.')}</li>
 </ul></div>`;
   }
 

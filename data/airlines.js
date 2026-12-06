@@ -413,5 +413,7 @@ CMT.register({
   "ACSI does not rate Allegiant or Hawaiian separately, so their satisfaction is filled with the median (shaded) for the analysis.",
   "Hawaiian flights have been operated by Alaska since 29 Oct 2025.",
   "No fare, network or fleet data here, so groups reflect service performance, not pricing strategy. Add attributes with New industry or Export CSV if you want those."
- ]
+ ],
+ "unmeasured": "Fares, route networks, revenue and loyalty programs",
+ "selection": "The ten US carriers in DOT's on-time reporting. Regional partners that fly under the big brands are folded into those brands by DOT."
 });

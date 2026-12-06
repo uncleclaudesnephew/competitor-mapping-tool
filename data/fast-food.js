@@ -1137,11 +1137,48 @@ CMT.register({
   "Chains in the QSR 50 without an ACSI 2026 score (e.g. Whataburger, In-N-Out, Dutch Bros) were left out rather than imputed."
  ],
  "groupNames": [
-  {"members": ["McDonald's","Starbucks","Taco Bell","Dunkin'","Wendy's","Burger King","Domino's","Subway","Popeyes","Sonic","Pizza Hut","Dairy Queen","KFC","Arby's","Jack in the Box","Papa Johns","Little Caesars","Jimmy John's"], "name": "Mature mass networks"},
-  {"members": ["Chick-fil-A","Chipotle","Panda Express","Panera Bread","Raising Cane's","Wingstop","Culver's","Jersey Mike's","Five Guys"], "name": "High-volume growth chains"}
+  {
+   "members": [
+    "McDonald's",
+    "Starbucks",
+    "Taco Bell",
+    "Dunkin'",
+    "Wendy's",
+    "Burger King",
+    "Domino's",
+    "Subway",
+    "Popeyes",
+    "Sonic",
+    "Pizza Hut",
+    "Dairy Queen",
+    "KFC",
+    "Arby's",
+    "Jack in the Box",
+    "Papa Johns",
+    "Little Caesars",
+    "Jimmy John's"
+   ],
+   "name": "Mature mass networks"
+  },
+  {
+   "members": [
+    "Chick-fil-A",
+    "Chipotle",
+    "Panda Express",
+    "Panera Bread",
+    "Raising Cane's",
+    "Wingstop",
+    "Culver's",
+    "Jersey Mike's",
+    "Five Guys"
+   ],
+   "name": "High-volume growth chains"
+  }
  ],
  "reading": {
   "pc1": "Network size versus unit productivity. Right: sprawling, mostly franchised networks with thousands of stores. Left: younger chains that open stores fast and sell far more per restaurant.",
   "pc2": "Sheer scale. The biggest sales engines (McDonald's, Starbucks, Taco Bell, Chick-fil-A) sit at the top; smaller chains sit at the bottom."
- }
+ },
+ "unmeasured": "Menu prices, marketing spend, margins and digital sales share",
+ "selection": "The 27 largest US quick-service chains with an ACSI 2026 score. Smaller regional chains are left out, so 'average' means average among giants."
 });

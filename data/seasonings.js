@@ -112,8 +112,8 @@ CMT.register({
    "url": "https://www.jacobsensalt.com/",
    "v": {
     "price_oz": 3.75,
-    "products": 75,
-    "salt_share": 67,
+    "products": 84,
+    "salt_share": 51,
     "premium": 1,
     "mass_retail": 1,
     "geo": 2,
@@ -127,11 +127,11 @@ CMT.register({
     ],
     "products": [
      "https://www.jacobsensalt.com/collections/all",
-     "scraped: 30 per page x 3 pages, approx"
+     "scraped: 30 + 30 + 24 products across 3 pages"
     ],
     "salt_share": [
      "https://www.jacobsensalt.com/collections/all",
-     "scraped: 20 of 30 on page 1"
+     "scraped: 43 of 84 titles name salt (20 + 16 + 7 by page); the rest are honey, licorice, gift boxes, tools"
     ],
     "premium": [
      "https://www.jacobsensalt.com/collections/all",
@@ -142,8 +142,8 @@ CMT.register({
      "Whole Foods / Williams-Sonoma listings"
     ],
     "geo": [
-     "https://www.jacobsensalt.com/",
-     "estimate (LLM-assisted research): US distribution"
+     "https://www.wholefoodsmarket.com/grocery/product/12-ounce-pack-of-2-b0h8mynxvk",
+     "coded 2: national US retail (Whole Foods listing); no international distribution named on the brand site"
     ],
     "age": [
      "https://jacobsensalt.com/pages/about-us",
@@ -159,7 +159,7 @@ CMT.register({
    "name": "Maldon",
    "url": "https://maldonsalt.com/",
    "v": {
-    "price_oz": 0.82,
+    "price_oz": 0.7,
     "products": 11,
     "salt_share": 100,
     "premium": 1,
@@ -170,8 +170,8 @@ CMT.register({
    },
    "s": {
     "price_oz": [
-     "https://maldonsalt.com/",
-     "estimate (LLM-assisted research): 8.5 oz box approx $6.99 US grocery"
+     "https://www.heb.com/product-detail/maldon-sea-salt-flakes/1549748",
+     "H-E-B: 8.5 oz box $5.98 ($0.70/oz)"
     ],
     "products": [
      "https://maldonsalt.com/",
@@ -186,8 +186,8 @@ CMT.register({
      "scraped: harvested in Maldon since 1882"
     ],
     "mass_retail": [
-     "https://maldonsalt.com/",
-     "estimate (LLM-assisted research): Walmart, Kroger"
+     "https://www.kroger.com/p/p/0084797200000",
+     "Kroger, H-E-B and Walmart product listings"
     ],
     "geo": [
      "https://maldonsalt.com/",
@@ -234,12 +234,12 @@ CMT.register({
      "scraped: unrefined; place-named (Brittany)"
     ],
     "mass_retail": [
-     "https://www.celticseasalt.com/",
-     "estimate (LLM-assisted research): Walmart, Kroger, Whole Foods"
+     "https://www.walmart.com/ip/30869265",
+     "Walmart: Light Grey 1 lb, sold and shipped by Walmart.com"
     ],
     "geo": [
-     "https://www.celticseasalt.com/",
-     "estimate (LLM-assisted research): US"
+     "https://www.celticseasalt.com/shipping-and-returns",
+     "coded 2: US national retail (Walmart); brand site ships within the US and names no overseas distribution"
     ],
     "age": [
      "https://www.celticseasalt.com/about-us",
@@ -256,8 +256,8 @@ CMT.register({
    "url": "https://redmondrealsalt.com/",
    "v": {
     "price_oz": 0.54,
-    "products": 30,
-    "salt_share": 70,
+    "products": 19,
+    "salt_share": 89,
     "premium": 1,
     "mass_retail": 2,
     "geo": 2,
@@ -270,12 +270,12 @@ CMT.register({
      "scraped: 16 oz $8.62 at Walmart"
     ],
     "products": [
-     "https://redmondrealsalt.com/",
-     "estimate (LLM-assisted research): "
+     "https://living.redmond.com/collections/real-salt",
+     "Real Salt collection on the Redmond shop: 19 products"
     ],
     "salt_share": [
-     "https://redmondrealsalt.com/",
-     "estimate (LLM-assisted research): salts, seasonings, clay"
+     "https://living.redmond.com/collections/real-salt",
+     "17 of 19 are salts (other 2: salt dish, shakers)"
     ],
     "premium": [
      "https://redmondrealsalt.com/",
@@ -286,8 +286,8 @@ CMT.register({
      "H-E-B, Walmart, Whole Foods listings"
     ],
     "geo": [
-     "https://redmondrealsalt.com/",
-     "estimate (LLM-assisted research): US national"
+     "https://www.heb.com/product-detail/453048",
+     "coded 2: US national retail (Walmart, H-E-B, Whole Foods); brand site names no overseas distribution"
     ],
     "age": [
      "https://www.visitutah.com/articles/mighty-mineral",
@@ -303,9 +303,9 @@ CMT.register({
    "name": "Morton Salt",
    "url": "https://www.mortonsalt.com/",
    "v": {
-    "price_oz": 0.06,
-    "products": 40,
-    "salt_share": 95,
+    "price_oz": 0.074,
+    "products": 44,
+    "salt_share": 91,
     "premium": 0,
     "mass_retail": 2,
     "geo": 3,
@@ -314,16 +314,16 @@ CMT.register({
    },
    "s": {
     "price_oz": [
-     "https://www.mortonsalt.com/",
-     "estimate (LLM-assisted research): 26 oz table salt approx $1.50"
+     "https://www.walmart.com/ip/10448936",
+     "Walmart: Iodized Salt 26 oz $1.92 (7.4 cents/oz)"
     ],
     "products": [
-     "https://www.mortonsalt.com/",
-     "estimate (LLM-assisted research): "
+     "https://www.mortonsalt.com/culinary/",
+     "44 distinct culinary products across the 7 shop pages (table, kosher, sea, Himalayan, specialty, low-sodium, seasonings); ice melt, pool and water-softener salt excluded"
     ],
     "salt_share": [
-     "https://www.mortonsalt.com/",
-     "estimate (LLM-assisted research): "
+     "https://www.mortonsalt.com/shop/seasonings/",
+     "40 of 44 are salts (not salt: 3 Nature’s Seasons blends, Salt Substitute)"
     ],
     "premium": [
      "https://www.mortonsalt.com/",
@@ -478,8 +478,8 @@ CMT.register({
      "About page: retail program, store locator and foodservice distributors (not national mass grocery)"
     ],
     "geo": [
-     "https://www.spiceology.com/",
-     "estimate (LLM-assisted research): US online"
+     "https://spiceology.com/pages/about-us",
+     "coded 1: About page names online sales, a retail program and foodservice from Spokane; no national chain or overseas distribution named"
     ],
     "age": [
      "https://spiceology.com/pages/about-us",
@@ -543,9 +543,9 @@ CMT.register({
    "name": "Penzeys",
    "url": "https://www.penzeys.com/",
    "v": {
-    "price_oz": 2.5,
-    "products": 250,
-    "salt_share": 3,
+    "price_oz": 2.8,
+    "products": 275,
+    "salt_share": 4,
     "premium": 1,
     "mass_retail": 0,
     "geo": 1,
@@ -554,20 +554,20 @@ CMT.register({
    },
    "s": {
     "price_oz": [
-     "https://www.penzeys.com/",
-     "estimate (LLM-assisted research): "
+     "https://www.penzeys.com/media/4572/c15_optimized.pdf",
+     "Penzeys 2015 catalog: median of ten 1/2-cup jars (e.g. Vietnamese Cinnamon $7.29 / 1.7 oz). Current site prices load by script and could not be read; 2015 prices are older than the rest"
     ],
     "products": [
-     "https://www.penzeys.com/",
-     "estimate (LLM-assisted research): "
+     "https://www2.ljworld.com/news/2010/aug/29/worth-trip-penzeys-spices/",
+     "Lawrence Journal-World (2010): a Penzeys store \"offers 275 spices and seasonings\""
     ],
     "salt_share": [
-     "https://www.penzeys.com/",
-     "estimate (LLM-assisted research): "
+     "https://www.penzeys.com/media/4572/c15_optimized.pdf",
+     "2015 catalog (A-H section): 5 of 132 priced items are salts (Celery Salt, Garlic Salt, three 4/S Seasoned Sea Salts)"
     ],
     "premium": [
-     "https://www.penzeys.com/",
-     "estimate (LLM-assisted research): origin-named"
+     "https://www.penzeys.com/media/4572/c15_optimized.pdf",
+     "2015 catalog names origins (Vietnamese, Ceylon, Korintje cinnamon; Tellicherry pepper); not organic"
     ],
     "mass_retail": [
      "https://www.penzeys.com/",
@@ -591,7 +591,7 @@ CMT.register({
    "name": "Spicewalla",
    "url": "https://spicewallabrand.com/",
    "v": {
-    "price_oz": 4,
+    "price_oz": 6.99,
     "products": 304,
     "salt_share": 5,
     "premium": 0,
@@ -602,8 +602,8 @@ CMT.register({
    },
    "s": {
     "price_oz": [
-     "https://spicewallabrand.com/collections/all",
-     "estimate (LLM-assisted research): tins approx $10-12 / 2.5-3 oz"
+     "https://spicewallabrand.com/products/paprika-spanish-1",
+     "Spanish Paprika small tin, 1 oz, regular price $6.99"
     ],
     "products": [
      "https://spicewallabrand.com/collections/all",
@@ -611,7 +611,7 @@ CMT.register({
     ],
     "salt_share": [
      "https://spicewallabrand.com/collections/all",
-     "scraped: salt collections; share estimate"
+     "estimate: catalog shows a finishing-salt collection but no salt category to count; 5% = about 15 of 304 items"
     ],
     "premium": [
      "https://spicewallabrand.com/collections/all",
@@ -626,8 +626,8 @@ CMT.register({
      "US"
     ],
     "age": [
-     "https://spicewallabrand.com/",
-     "estimate (LLM-assisted research): founded 2017"
+     "https://www.carolinacountry.com/story/the-spice-merchant-of-asheville",
+     "Carolina Country: \"the launch of Spicewalla in 2017\""
     ],
     "stores": [
      "https://spicewallabrand.com/collections/all",
@@ -639,19 +639,19 @@ CMT.register({
    "name": "Flatiron Pepper Co.",
    "url": "https://www.flatironpepper.com/",
    "v": {
-    "price_oz": 6.4,
+    "price_oz": 4.48,
     "products": 17,
     "salt_share": 0,
     "premium": 1,
-    "mass_retail": 0,
+    "mass_retail": 1,
     "geo": 1,
-    "age": 9,
+    "age": 10,
     "stores": 0
    },
    "s": {
     "price_oz": [
-     "https://www.flatironpepper.com/collections/all",
-     "scraped $8.95; size estimate ~1.4 oz"
+     "https://www.flatironpepper.com/",
+     "Four Pepper Blend $8.95 on brand site; jar is 2 oz (H-E-B listing)"
     ],
     "products": [
      "https://www.flatironpepper.com/collections/all",
@@ -666,16 +666,16 @@ CMT.register({
      "scraped: origin-named chiles"
     ],
     "mass_retail": [
-     "https://www.flatironpepper.com/",
-     "estimate (LLM-assisted research): DTC"
+     "https://www.heb.com/product-detail/flatiron-pepper-co-four-pepper-blend-2-oz/11535577",
+     "coded 1: regional grocer listing (H-E-B), no national mass grocer found"
     ],
     "geo": [
      "https://www.flatironpepper.com/",
      "US online"
     ],
     "age": [
-     "https://www.flatironpepper.com/",
-     "estimate (LLM-assisted research): 2017"
+     "https://www.flatironpepper.com/pages/about",
+     "About page: \"founded in Colorado by Matt and Mike in 2016\""
     ],
     "stores": [
      "https://www.flatironpepper.com/",
@@ -688,22 +688,22 @@ CMT.register({
    "url": "https://kosmosq.com/",
    "v": {
     "price_oz": 1,
-    "products": 60,
+    "products": 103,
     "salt_share": 0,
     "premium": 0,
-    "mass_retail": 1,
-    "geo": 1,
-    "age": 13,
+    "mass_retail": 2,
+    "geo": 3,
+    "age": 17,
     "stores": 0
    },
    "s": {
     "price_oz": [
-     "https://kosmosq.com/collections/all",
-     "scraped $10.95 shaker; size estimate ~11 oz"
+     "https://www.atbbq.com/sauces-and-rubs/rubs/poultry-rubs/kosmos-q-dirty-bird-competition-bbq-rub.html",
+     "Dirty Bird rub shaker $10.95 (brand site); shaker is 11 oz (All Things BBQ listing)"
     ],
     "products": [
      "https://kosmosq.com/collections/all",
-     "scraped: 48+ (load more)"
+     "scraped: 48 + 38 + 17 products across the three \"load more\" pages"
     ],
     "salt_share": [
      "https://kosmosq.com/collections/all",
@@ -714,16 +714,16 @@ CMT.register({
      "no claims"
     ],
     "mass_retail": [
-     "https://kosmosq.com/collections/all",
-     "scraped: store locator, Faire wholesale"
+     "https://www.kroger.com/p/p/0085004479294",
+     "Kroger and Stop & Shop product listings (availability varies by store)"
     ],
     "geo": [
-     "https://kosmosq.com/",
-     "US"
+     "https://kosmosq.com/about",
+     "About page: sold \"in the UK, Switzerland, and all across the United States\""
     ],
     "age": [
-     "https://kosmosq.com/",
-     "estimate (LLM-assisted research): 2013"
+     "https://kosmosq.com/about",
+     "About page: \"I started Kosmos Q back in 2009\""
     ],
     "stores": [
      "https://kosmosq.com/",
@@ -735,9 +735,9 @@ CMT.register({
    "name": "McCormick",
    "url": "https://www.mccormick.com/",
    "v": {
-    "price_oz": 1.5,
-    "products": 600,
-    "salt_share": 3,
+    "price_oz": 1.32,
+    "products": 466,
+    "salt_share": 6,
     "premium": 0,
     "mass_retail": 2,
     "geo": 3,
@@ -746,16 +746,16 @@ CMT.register({
    },
    "s": {
     "price_oz": [
-     "https://www.mccormick.com/",
-     "estimate (LLM-assisted research): e.g. ground cinnamon approx $4.50 / 2.37 oz... blended avg"
+     "https://www.heb.com/product-detail/mccormick-pure-ground-black-pepper-3-oz/150160",
+     "H-E-B: Pure Ground Black Pepper 3 oz $3.96 ($1.32/oz)"
     ],
     "products": [
-     "https://www.mccormick.com/",
-     "estimate (LLM-assisted research): "
+     "https://www.mccormick.com/collections/all",
+     "mccormick.com brand filter: McCormick 387 + McCormick Gourmet 79 (excludes For Chefs, Lawry’s, Frank’s etc.)"
     ],
     "salt_share": [
-     "https://www.mccormick.com/",
-     "estimate (LLM-assisted research): "
+     "https://www.mccormick.com/collections/mccormick.oembed",
+     "sample: 3 of the first 50 McCormick listings are salts"
     ],
     "premium": [
      "https://www.mccormick.com/",
@@ -783,9 +783,9 @@ CMT.register({
    "name": "Badia",
    "url": "https://www.badiaspices.com/",
    "v": {
-    "price_oz": 0.6,
+    "price_oz": 0.75,
     "products": 547,
-    "salt_share": 4,
+    "salt_share": 7,
     "premium": 0,
     "mass_retail": 2,
     "geo": 3,
@@ -794,16 +794,16 @@ CMT.register({
    },
    "s": {
     "price_oz": [
-     "https://www.badiaspices.com/products/",
-     "estimate (LLM-assisted research): value packs"
+     "https://heb.com/product-detail/badia-ground-black-pepper/661432",
+     "H-E-B: Ground Black Pepper 2 oz $1.49 ($0.74/oz)"
     ],
     "products": [
      "https://www.badiaspices.com/products/",
      "scraped: 547 products"
     ],
     "salt_share": [
-     "https://www.badiaspices.com/products/",
-     "estimate (LLM-assisted research): "
+     "https://badiaspices.com/product-category/specialty-salts/",
+     "Specialty Salts category: 36 of 547 products"
     ],
     "premium": [
      "https://www.badiaspices.com/products/",
@@ -814,8 +814,8 @@ CMT.register({
      "Walmart, Publix, etc."
     ],
     "geo": [
-     "https://www.badiaspices.com/",
-     "estimate (LLM-assisted research): exports to many countries"
+     "https://en.wikipedia.org/wiki/Badia_Spices",
+     "Wikipedia: sold in the US \"and more than 70 other countries\""
     ],
     "age": [
      "https://www.badiaspices.com/",
@@ -831,27 +831,27 @@ CMT.register({
    "name": "Simply Organic",
    "url": "https://www.simplyorganic.com/",
    "v": {
-    "price_oz": 2.2,
-    "products": 200,
-    "salt_share": 2,
+    "price_oz": 3.89,
+    "products": 245,
+    "salt_share": 3,
     "premium": 1,
     "mass_retail": 2,
     "geo": 2,
-    "age": 24,
+    "age": 25,
     "stores": 0
    },
    "s": {
     "price_oz": [
-     "https://www.simplyorganic.com/",
-     "estimate (LLM-assisted research): "
+     "https://www.simplyorganic.com/simply-organic-black-pepper-medium-grind-2-31-oz",
+     "Black Pepper, Medium Grind 2.31 oz $8.99"
     ],
     "products": [
-     "https://www.simplyorganic.com/",
-     "estimate (LLM-assisted research): "
+     "https://www.simplyorganic.com/spices-and-seasonings",
+     "site category counts: spices & seasonings 152, mixes 44, sets 32, extracts 13, sauces 4"
     ],
     "salt_share": [
-     "https://www.simplyorganic.com/",
-     "estimate (LLM-assisted research): "
+     "https://www.simplyorganic.com/spices-and-seasonings",
+     "7 of 245: Finishing Salts (6) + All-Seasons Salt"
     ],
     "premium": [
      "https://www.simplyorganic.com/",
@@ -866,8 +866,8 @@ CMT.register({
      "US national"
     ],
     "age": [
-     "https://www.simplyorganic.com/",
-     "estimate (LLM-assisted research): 2002"
+     "https://www.simplyorganic.com/about",
+     "About page: \"founded in 2001\""
     ],
     "stores": [
      "https://www.simplyorganic.com/",
@@ -877,19 +877,21 @@ CMT.register({
   }
  ],
  "caveats": [
-  "Values were read from brand websites, retailer listings and Wikipedia between 5 and 6 Dec 2026. Values marked est are LLM-assisted estimates that link to the page where they can be checked; untick a column to see how much the map depends on it.",
+  "Values were read from brand websites, retailer listings, catalogs and Wikipedia on 5-6 Dec 2026. Values marked est are the few that could not be read from any source; the Method tab says how each was set. Untick a column to see how much the map depends on it.",
   "Coded scores (sourcing claims, grocery reach, footprint) are judgement calls that follow the rules in the definitions."
  ],
  "groupNames": [
   {
    "members": [
     "Jacobsen Salt Co.",
+    "Burlap & Barrel",
+    "Diaspora Co.",
     "Spiceology",
     "Spicewalla",
-    "Kosmos Q",
+    "Flatiron Pepper Co.",
     "Simply Organic"
    ],
-   "name": "Modern flavor brands"
+   "name": "Young premium brands"
   },
   {
    "members": [
@@ -902,11 +904,11 @@ CMT.register({
   },
   {
    "members": [
-    "Burlap & Barrel",
-    "Diaspora Co.",
-    "Flatiron Pepper Co."
+    "Kosmos Q",
+    "McCormick",
+    "Badia"
    ],
-   "name": "Single-origin importers"
+   "name": "Mass-grocery players"
   },
   {
    "members": [
@@ -914,17 +916,12 @@ CMT.register({
     "Penzeys"
    ],
    "name": "Spice shops with own stores"
-  },
-  {
-   "members": [
-    "McCormick",
-    "Badia"
-   ],
-   "name": "Mass spice giants"
   }
  ],
  "reading": {
-  "pc1": "Mass-market heritage versus young premium. Left: old brands sold in every grocery store and abroad, heavy on salt. Right: young brands charging far more per ounce.",
-  "pc2": "Breadth versus provenance. Top: huge catalogs (McCormick, Badia, the spice shops). Bottom: narrow lines built on a sourcing story or on salt alone."
- }
+  "pc1": "Young premium versus mass heritage. Right: young brands charging far more per ounce. Left: old brands in every grocery store and sold abroad, heavy on salt.",
+  "pc2": "Breadth versus provenance. Top: the biggest catalogs (McCormick, Badia), then broad flavor brands (Spicewalla, Spiceology). Bottom: narrow lines built on a sourcing story (Diaspora, Burlap & Barrel) or on salt alone (Celtic, Maldon)."
+ },
+ "unmeasured": "Revenue, marketing spend, customer reviews and margins",
+ "selection": "Sixteen brands chosen to span salt, spice and BBQ-rub sellers. Store brands (Great Value, Kroger) and Silk Road Salts are left out; adding store brands would make every name brand look more premium."
 });
