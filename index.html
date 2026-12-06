@@ -5,113 +5,103 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Strategic Group Finder: let the data draw the competitor map</title>
 <meta name="description" content="Pick an industry or add your own competitors. PCA picks the map's axes and k-means finds the strategic groups, computed live in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%224%22 fill=%22%2314213d%22/%3E%3Ccircle cx=%225%22 cy=%2211%22 r=%222.5%22 fill=%22%234ea1ff%22/%3E%3Crect x=%229%22 y=%223%22 width=%224%22 height=%224%22 fill=%22%23ff8a4c%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%225%22 cy=%2211%22 r=%223%22 fill=%22%23257de0%22/%3E%3Crect x=%229%22 y=%222%22 width=%225%22 height=%225%22 fill=%22%23f47230%22/%3E%3C/svg%3E">
 </head>
 <body>
-<header class="top">
-  <div class="wrap">
-    <h1>Strategic Group Finder</h1>
-    <p class="lede">Most strategic group maps are two axes someone picked in advance. This one lets the data choose: <b>PCA</b> finds the two directions with the most variation, and <b>k-means</b> finds the groups. Everything is computed live in your browser from the sourced table below.</p>
+<header class="appbar">
+  <div class="appbar-in">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#14213d"/><circle cx="10" cy="21" r="4" fill="#4ea1ff"/><circle cx="15.5" cy="16" r="2.6" fill="#4ea1ff"/><rect x="18.5" y="7" width="7" height="7" rx="1.5" fill="#ff8a4c"/><path d="M22 18l4 7h-8z" fill="#19c39c"/></svg>
+      <div><div class="title">Strategic Group Finder</div><div class="tag">The data picks the axes and the groups</div></div>
+    </div>
+    <label class="picker"><span>Industry</span><select id="industry" aria-label="Industry"></select></label>
+    <div class="actions">
+      <button id="btnAdd" class="btn">+ Add competitor</button>
+      <button id="btnNewInd" class="btn">+ New industry</button>
+      <button id="btnExport" class="btn ghost" title="Download this industry as CSV">Export CSV</button>
+      <button id="btnPrint" class="btn ghost" title="Print or save the full analysis as PDF">Print</button>
+    </div>
   </div>
 </header>
 
-<nav class="controls" aria-label="Controls">
-  <div class="wrap controls-row">
-    <label class="ctl">Industry
-      <select id="industry"></select>
-    </label>
-    <label class="ctl">Groups (k)
-      <select id="kSelect"><option value="auto">Auto (best silhouette)</option></select>
-    </label>
-    <label class="ctl">Map axes
-      <select id="axisMode">
-        <option value="pca">PCA: chosen by the data</option>
-        <option value="attrs">Two attributes: the hand-drawn way</option>
-      </select>
-    </label>
-    <span id="attrAxes" class="ctl hidden">
-      <label>x <select id="xAttr"></select></label>
-      <label>y <select id="yAttr"></select></label>
-    </span>
-    <label class="chk"><input type="checkbox" id="showArrows"> Attribute arrows</label>
-    <span class="spacer"></span>
-    <button id="btnAdd" class="btn">+ Add competitor</button>
-    <button id="btnNewInd" class="btn">+ New industry</button>
-    <button id="btnExport" class="btn ghost" title="Download this industry as CSV">Export CSV</button>
-    <button id="btnPrint" class="btn ghost" title="Print or save the current analysis as PDF">Print / PDF</button>
-  </div>
-</nav>
-
-<main class="wrap">
-  <section id="industryIntro" class="intro"></section>
+<main class="page">
   <div id="errorBox" class="error hidden" role="alert"></div>
 
-  <section class="stats-row" id="statTiles" aria-label="Summary"></section>
-
-  <section class="grid-main">
+  <section class="hero">
     <div class="card map-card">
-      <div class="card-head">
-        <h2 id="mapTitle">Strategic group map</h2>
-        <p class="sub" id="mapSub"></p>
+      <h1 id="indTitle"></h1>
+      <p id="indBlurb" class="blurb"></p>
+      <div id="statTiles" class="chips" aria-label="Summary"></div>
+      <div class="map-tools">
+        <label>Groups <select id="kSelect"><option value="auto">Auto</option></select></label>
+        <div class="seg" role="group" aria-label="Map axes">
+          <button type="button" data-mode="pca" class="on">Axes from PCA</button>
+          <button type="button" data-mode="attrs">Pick two attributes</button>
+        </div>
+        <span id="attrAxes" class="hidden xy">
+          <label>x <select id="xAttr"></select></label>
+          <label>y <select id="yAttr"></select></label>
+        </span>
+        <label class="chk"><input type="checkbox" id="showArrows"> Attribute arrows</label>
       </div>
       <div id="mapWrap" class="map-wrap"><svg id="map" role="img" aria-label="Strategic group map"></svg><div id="tooltip" class="tooltip hidden"></div></div>
-      <div id="legend" class="legend"></div>
       <p class="note" id="mapNote"></p>
     </div>
-    <aside class="side">
-      <div class="card">
-        <h2>What the axes turned out to mean</h2>
-        <div id="axesExplain"></div>
-      </div>
+
+    <aside class="card findings">
+      <h2>What the data found</h2>
+      <div id="groupsSide"></div>
+      <h2 class="mt">What the axes turned out to mean</h2>
+      <div id="axesSide"></div>
     </aside>
   </section>
 
-  <section class="card">
-    <h2>The groups the data found</h2>
-    <p class="sub">Each group is named by the attributes where its average differs most from the industry average (in standard deviations). Stability is how often group members stayed together when the competitor list was resampled 200 times.</p>
-    <div id="groups" class="groups"></div>
-  </section>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="data" class="on">Data &amp; sources</button>
+    <button role="tab" data-tab="profiles">Group profiles</button>
+    <button role="tab" data-tab="axes">Axes in detail</button>
+    <button role="tab" data-tab="robust">How sure are we?</button>
+    <button role="tab" data-tab="method">Method &amp; limits</button>
+  </nav>
 
-  <section class="card">
-    <h2>Group profiles</h2>
-    <p class="sub">Average of each attribute within each group, in standard deviations from the industry mean. Blue is below average, red is above.</p>
-    <div id="heatmap" class="scroll-x"></div>
-  </section>
-
-  <section class="grid-2">
-    <div class="card">
-      <h2>How many groups?</h2>
-      <p class="sub">Mean silhouette for each k (higher means tighter, better-separated groups). Auto picks the highest.</p>
-      <div id="silChart"></div>
-    </div>
-    <div class="card">
-      <h2>How much does the map show?</h2>
-      <p class="sub">Share of total variation captured by each principal component. The map plots the first two.</p>
-      <div id="screeChart"></div>
-    </div>
-  </section>
-
-  <section class="card">
-    <h2>Are the groups real? Robustness checks</h2>
-    <div id="robust"></div>
-  </section>
-
-  <section class="card">
+  <section class="card tabpanel on" id="tab-data">
     <h2>Attribute table with sources</h2>
-    <p class="sub">Every value links to where it came from. Untick a row to drop that competitor, or untick a column to drop that attribute; the map recomputes instantly. <span class="badge user">added</span> marks competitors you added (saved in this browser only).</p>
+    <p class="sub">Every value links to its source (↗). Untick a row to drop a competitor or a column to drop an attribute, and everything recomputes. <span class="badge est">est</span> marks an estimate; a shaded cell was missing and is filled with the median.</p>
     <div id="table" class="scroll-x"></div>
     <div id="attrDefs"></div>
   </section>
 
-  <section class="card">
+  <section class="card tabpanel" id="tab-profiles">
+    <h2>Group profiles</h2>
+    <p class="sub">Each group's average on every attribute, in standard deviations from the industry average (blue below, red above), with the group's median value underneath.</p>
+    <div id="heatmap" class="scroll-x"></div>
+    <div id="groups" class="groups"></div>
+  </section>
+
+  <section class="card tabpanel" id="tab-axes">
+    <div class="grid-2">
+      <div><h2>Attribute loadings</h2><p class="sub">Correlation of each attribute with each axis. Correlations of 0.45 or more name the axis.</p><div id="axesExplain"></div></div>
+      <div>
+        <h2>How much does the map show?</h2><p class="sub">Share of all variation captured by each principal component. The map uses the first two.</p><div id="screeChart"></div>
+        <h2 class="mt">How many groups?</h2><p class="sub">Mean silhouette for each number of groups (higher is tighter and better separated). Auto picks the highest.</p><div id="silChart"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card tabpanel" id="tab-robust">
+    <h2>Are the groups real?</h2>
+    <div id="robust"></div>
+  </section>
+
+  <section class="card tabpanel" id="tab-method">
     <h2>Method, and its limits</h2>
     <div id="method"></div>
   </section>
 </main>
 
-<footer class="foot"><div class="wrap">
-  <p>Built as a reusable class tool. Open source: <a href="https://github.com/blagodaryamnogo/competitor-mapping-tool">github.com/blagodaryamnogo/competitor-mapping-tool</a>. No login, no tracking; anything you add stays in your browser's local storage.</p>
+<footer class="foot"><div class="page">
+  <p>Reusable, open source and login-free: <a href="https://github.com/blagodaryamnogo/competitor-mapping-tool">github.com/blagodaryamnogo/competitor-mapping-tool</a>. All math runs in your browser. Anything you add is saved only in this browser.</p>
 </div></footer>
 
 <!-- Add competitor dialog -->
@@ -123,7 +113,7 @@
     <div id="addFields" class="fields"></div>
     <label class="field">Source URL (applies to every value you enter) <input name="url" type="url" placeholder="https://..."></label>
     <label class="field">Note <input name="note" maxlength="200" placeholder="e.g. prices read from site on 6 Dec 2026"></label>
-    <div class="dlg-actions"><button value="cancel" class="btn ghost" formnovalidate>Cancel</button><button value="ok" class="btn primary" id="addOk">Add and recompute</button></div>
+    <div class="dlg-actions"><button value="cancel" class="btn ghost" formnovalidate>Cancel</button><button value="ok" class="btn" id="addOk">Add and recompute</button></div>
   </form>
 </dialog>
 
@@ -131,13 +121,13 @@
 <dialog id="dlgNew" class="dlg wide">
   <form method="dialog" id="formNew">
     <h2>Map a new industry</h2>
-    <p class="sub">Paste a table (CSV or tab-separated, straight from a spreadsheet). First row: <code>name</code>, then one column per attribute. Optional columns: <code>source</code> (a URL) and <code>note</code>. Put <code>log:</code> before an attribute name to log-transform it (use it for skewed values like revenue or store counts). You need at least 4 competitors and 2 numeric attributes; 5 or more of each is better.</p>
+    <p class="sub">Paste a table straight from a spreadsheet (CSV or tab-separated). First row: <code>name</code>, then one column per attribute. Optional columns: <code>source</code> (a URL) and <code>note</code>. Put <code>log:</code> before an attribute name to log-transform it, for skewed values like revenue or store counts. You need at least 4 competitors and 2 numeric attributes; 8+ competitors and 5+ attributes work better.</p>
     <label class="field">Industry name <input name="indName" required maxlength="80" placeholder="e.g. Utah coffee shops"></label>
     <label class="field">Data <textarea name="csv" rows="10" required spellcheck="false"></textarea></label>
     <div class="dlg-actions">
       <button type="button" class="btn ghost" id="btnTemplate">Load an example</button>
       <span class="spacer"></span>
-      <button value="cancel" class="btn ghost" formnovalidate>Cancel</button><button value="ok" class="btn primary">Create and map it</button>
+      <button value="cancel" class="btn ghost" formnovalidate>Cancel</button><button value="ok" class="btn">Create and map it</button>
     </div>
     <p id="newErr" class="error hidden"></p>
   </form>
@@ -147,7 +137,6 @@
 <script src="data/registry.js"></script>
 <script src="data/seasonings.js"></script>
 <script src="data/fast-food.js"></script>
-
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -105,7 +105,7 @@
       renderTable(ind, b, null);
       return;
     }
-    current = { ind, b, res };
+    current = { ind, b, res, curated: isDefaultConfig(ind, b) && state.k === 'auto' ? ind.groupNames : null };
     // k options
     const ks = $('#kSelect'); const prev = state.k; ks.innerHTML = '<option value="auto">Auto (best silhouette: k = ' + res.bestK + ')</option>';
     for (let k = 2; k <= res.kMax; k++) ks.appendChild(el('option', { value: k }, String(k) + ' groups'));
@@ -133,20 +133,21 @@
 
   // ---------- intro & tiles ----------
   function renderIntro(ind, b) {
-    const own = ind.custom ? '<span class="badge user">your industry</span>' : '';
-    $('#industryIntro').innerHTML = `<h2>${esc(ind.name)} ${own}</h2><p>${ind.blurb ? esc(ind.blurb) : ''}</p>` +
-      `<p class="meta">${b.rowsAll.length} ${esc(ind.entity || 'competitors')} · ${b.attrsAll.length} attributes${ind.collected ? ' · data collected ' + esc(ind.collected) : ''}${b.rows.length !== b.rowsAll.length || b.attrs.length !== b.attrsAll.length ? ` · <b>using ${b.rows.length} of ${b.rowsAll.length} rows and ${b.attrs.length} of ${b.attrsAll.length} attributes</b>` : ''}</p>`;
+    $('#indTitle').innerHTML = esc(ind.name) + (ind.custom ? ' <span class="badge user">your industry</span> <button class="btn ghost small" id="delInd">Delete</button>' : '');
+    $('#indBlurb').innerHTML = (ind.blurb ? esc(ind.blurb) : '') + (ind.collected ? ` <span style="color:#6b7280">Data: ${esc(ind.collected)}.</span>` : '');
   }
   function renderTiles(ind, b, res) {
     const ev = res.pca.explained;
-    const tiles = [
-      ['Competitors mapped', b.rows.length, `${b.attrs.length} attributes each`],
-      ['Groups found', res.k, state.k === 'auto' ? 'k picked by silhouette' : 'k set by you (best: ' + res.bestK + ')'],
-      ['Variation the map shows', Math.round((ev[0] + (ev[1] || 0)) * 100) + '%', `PC1 ${Math.round(ev[0] * 100)}% + PC2 ${Math.round((ev[1] || 0) * 100)}%`],
-      ['Group separation', res.silhouette.mean.toFixed(2), 'mean silhouette, −1 to 1'],
-      ['Agreement with Ward', res.wardARI.toFixed(2), 'adjusted Rand index, 1 = identical']
+    const part = b.rows.length !== b.rowsAll.length || b.attrs.length !== b.attrsAll.length;
+    const chips = [
+      `<b>${b.rows.length}</b> ${esc(ind.entity || 'competitors')}${part ? ' (of ' + b.rowsAll.length + ')' : ''}`,
+      `<b>${b.attrs.length}</b> attributes${part && b.attrs.length !== b.attrsAll.length ? ' (of ' + b.attrsAll.length + ')' : ''}`,
+      `<b>${res.k}</b> groups ${state.k === 'auto' ? 'picked by silhouette' : 'set by you'}`,
+      `map shows <b>${Math.round((ev[0] + (ev[1] || 0)) * 100)}%</b> of variation`,
+      `separation <b>${res.silhouette.mean.toFixed(2)}</b> silhouette`,
+      `Ward cross-check <b>${res.wardARI.toFixed(2)}</b> ARI`
     ];
-    $('#statTiles').innerHTML = tiles.map(t => `<div class="tile"><div class="label">${t[0]}</div><div class="value">${t[1]}</div><div class="hint">${t[2]}</div></div>`).join('');
+    $('#statTiles').innerHTML = chips.map(c => `<span class="chip">${c}</span>`).join('');
   }
 
   // ---------- axis interpretation ----------
@@ -164,20 +165,20 @@
   }
 
   function renderAxes(ind, b, res) {
-    const out = [];
     const def = isDefaultConfig(ind, b) && ind.reading;
+    const side = [], detail = [];
     [0, 1].forEach(pc => {
       const sm = axisSummary(res, b.attrs, pc);
       const pct = Math.round((res.pca.explained[pc] || 0) * 100);
-      let html = `<div class="axis-block"><h3>${pc ? 'Vertical' : 'Horizontal'} axis: PC${pc + 1} <span class="pct">(${pct}% of variation)</span></h3>`;
-      if (def && ind.reading['pc' + (pc + 1)]) html += `<p><b>Reading:</b> ${esc(ind.reading['pc' + (pc + 1)])}</p>`;
-      html += `<p>${pc ? 'Up' : 'Right'}: ${sm.high ? esc(sm.high) : 'no attribute loads strongly'}. ${pc ? 'Down' : 'Left'}: ${sm.low ? esc(sm.low) : 'no attribute loads strongly'}.</p>`;
-      html += loadingBars(sm.items);
-      html += '</div>';
-      out.push(html);
+      const reading = def && ind.reading['pc' + (pc + 1)];
+      side.push(`<div class="axis-item"><div class="ax">${pc ? 'Up–down' : 'Left–right'} <span class="pct">· PC${pc + 1}, ${pct}% of variation</span></div>` +
+        (reading ? `<p class="reading">${esc(reading)}</p>` : '') +
+        `<p class="ends">${pc ? 'Top' : 'Right'}: ${sm.high ? esc(sm.high) : 'nothing loads strongly'}. ${pc ? 'Bottom' : 'Left'}: ${sm.low ? esc(sm.low) : 'nothing loads strongly'}.</p></div>`);
+      detail.push(`<h3 class="${pc ? 'mt' : ''}">PC${pc + 1} · ${pct}% of variation</h3>` + loadingBars(sm.items));
     });
-    out.push(`<p class="note">Bars show each attribute's correlation with the axis. Only correlations of 0.45 or more are used to name an axis. ${def ? 'The "Reading" lines are the analyst\'s interpretation of the preloaded data; they disappear if you change the rows or columns, because the axes can change.' : ''}</p>`);
-    $('#axesExplain').innerHTML = out.join('');
+    if (def) side.push('<p class="note">The plain-English readings are the analyst\'s interpretation of the preloaded data. They hide when you change the rows or columns, because the axes can change; the computed descriptions stay.</p>');
+    $('#axesSide').innerHTML = side.join('');
+    $('#axesExplain').innerHTML = detail.join('');
   }
   function loadingBars(items) {
     const W = 320, rowH = 20, lw = 128, mid = lw + (W - lw) / 2, half = (W - lw) / 2 - 30;
@@ -229,15 +230,11 @@
       const a0 = axisSummary(res, b.attrs, 0), a1 = axisSummary(res, b.attrs, 1);
       xEnds = [a0.low ? '← ' + a0.low : '', a0.high ? a0.high + ' →' : ''];
       yEnds = [a1.low ? '↓ ' + a1.low : '', a1.high ? '↑ ' + a1.high : ''];
-      $('#mapTitle').textContent = 'Strategic group map (axes chosen by PCA)';
-      $('#mapSub').textContent = 'Position = PCA scores on the first two components. Colour, marker shape and shaded hull = the k-means group, which was found using all attributes, not just these two axes.';
     } else {
       const ji = b.attrs.findIndex(a => a.key === state.xAttr), jj = b.attrs.findIndex(a => a.key === state.yAttr);
       xa = b.attrs[ji]; ya = b.attrs[jj];
       xs = res.prep.transformed.map(t => t[ji]); ys = res.prep.transformed.map(t => t[jj]);
       xLabel = xa.label + (xa.log ? ' (log scale)' : ''); yLabel = ya.label + (ya.log ? ' (log scale)' : '');
-      $('#mapTitle').textContent = 'The hand-drawn way: two attributes you pick';
-      $('#mapSub').textContent = 'Same groups (from all attributes), plotted on two raw attributes instead of PCA axes. If the groups overlap here, these two axes alone would have hidden them.';
     }
     const pad = (a) => { const mn = Math.min(...a), mx = Math.max(...a), sp = (mx - mn) || 1; return [mn - sp * 0.08, mx + sp * 0.08]; };
     let [x0, x1] = pad(xs), [y0, y1] = pad(ys);
@@ -266,16 +263,26 @@
       addText(34, M.t, trunc(yEnds[1].replace('↑ ', '') + ' →', yl), { 'text-anchor': 'end', 'font-size': 11.5, transform: `rotate(-90 34 ${M.t})` });
       addText(34, M.t + ph, trunc('← ' + yEnds[0].replace('↓ ', ''), yl), { 'text-anchor': 'start', 'font-size': 11.5, transform: `rotate(-90 34 ${M.t + ph})` });
     }
-    // hulls
+    // group regions: soft blobs that follow each group's minimum spanning tree
     const pts = xs.map((x, i) => [X(x), Y(ys[i])]);
     const gH = svgEl('g');
     for (let g = 0; g < res.k; g++) {
-      const mp = pts.filter((_, i) => res.labels[i] === g);
-      const h = hull(mp);
-      const d = 'M' + h.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L') + 'Z';
-      const wrapG = svgEl('g', { opacity: 0.13 });
-      wrapG.appendChild(svgEl('path', { d, fill: COLORS[g % 8], stroke: COLORS[g % 8], 'stroke-width': 30, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-      gH.appendChild(wrapG);
+      const idx = res.labels.map((l, i) => (l === g ? i : -1)).filter(i => i >= 0);
+      const blob = svgEl('g', { opacity: 0.16 });
+      const col = COLORS[g % 8];
+      idx.forEach(i => blob.appendChild(svgEl('circle', { cx: pts[i][0], cy: pts[i][1], r: 20, fill: col })));
+      // Prim's MST on screen coordinates
+      const inTree = new Set([idx[0]]);
+      while (inTree.size < idx.length) {
+        let best = null;
+        for (const a of inTree) for (const c of idx) if (!inTree.has(c)) {
+          const d = (pts[a][0] - pts[c][0]) ** 2 + (pts[a][1] - pts[c][1]) ** 2;
+          if (!best || d < best.d) best = { a, c, d };
+        }
+        inTree.add(best.c);
+        blob.appendChild(svgEl('line', { x1: pts[best.a][0], y1: pts[best.a][1], x2: pts[best.c][0], y2: pts[best.c][1], stroke: col, 'stroke-width': 26, 'stroke-linecap': 'round' }));
+      }
+      gH.appendChild(blob);
     }
     svg.appendChild(gH);
     // biplot arrows
@@ -294,7 +301,7 @@
     }
     // points
     const gP = svgEl('g');
-    const r = 6;
+    const r = 7.5;
     pts.forEach((p, i) => {
       const g = res.labels[i];
       const node = svgEl('path', { d: shapePath(SHAPES[g % 8], r), transform: `translate(${p[0].toFixed(1)},${p[1].toFixed(1)})`, fill: COLORS[g % 8], stroke: '#fff', 'stroke-width': 2 });
@@ -304,7 +311,7 @@
     // labels with greedy collision avoidance
     const placed = pts.map(p => ({ x0: p[0] - r - 2, x1: p[0] + r + 2, y0: p[1] - r - 2, y1: p[1] + r + 2 }));
     const gL = svgEl('g');
-    const charW = 6.4, fs = 11.5;
+    const charW = 7.0, fs = 12.5;
     const order = pts.map((p, i) => i).sort((a, c) => pts[a][0] - pts[c][0]);
     order.forEach(i => {
       const p = pts[i], name = b.rows[i].name, w = name.length * charW, h = 13;
@@ -320,8 +327,8 @@
       }
       if (!best) best = { dx: r + 4, dy: 4, anchor: 'start', box: { x0: p[0], x1: p[0] + w, y0: p[1] - 10, y1: p[1] + 3 }, hits: 9 };
       placed.push(best.box);
-      const t = svgEl('text', { x: (p[0] + best.dx).toFixed(1), y: (p[1] + best.dy).toFixed(1), 'text-anchor': best.anchor, 'font-size': fs, fill: '#191919', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3, 'stroke-linejoin': 'round' });
-      if (best.hits > 0) t.setAttribute('font-size', 10.5);
+      const t = svgEl('text', { x: (p[0] + best.dx).toFixed(1), y: (p[1] + best.dy).toFixed(1), 'text-anchor': best.anchor, 'font-size': fs, 'font-weight': 500, fill: '#111827', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3.5, 'stroke-linejoin': 'round' });
+      if (best.hits > 0) t.setAttribute('font-size', 11);
       t.textContent = name + (b.rows[i].c.user ? ' *' : '');
       gL.appendChild(t);
     });
@@ -349,41 +356,58 @@
       if (left + 300 > wrapW) left = p[0] * scale - 300 - 14;
       tip.style.left = Math.max(0, left) + 'px'; tip.style.top = Math.max(0, top) + 'px';
     }
-    // legend
-    $('#legend').innerHTML = [...Array(res.k).keys()].map(g => `<span class="item">${swatch(g)} Group ${g + 1}: ${esc(groupName(res, b.attrs, g))} (${res.profiles[g].members.length})</span>`).join('');
     const lowFid = res.mapFidelity.map((f, i) => [f, i]).filter(([f]) => f < 0.4).map(([, i]) => b.rows[i].name);
-    $('#mapNote').innerHTML = pcaMode ? `Hover a marker for its values. ${lowFid.length ? 'Read these positions with care, because less than 40% of their profile falls on these two axes: ' + lowFid.map(esc).join(', ') + '. ' : ''}Both axes use the same scale, so distance on the map is comparable in every direction.` : 'Hover a marker for its values.';
+    $('#mapNote').innerHTML = pcaMode
+      ? `Each marker is a ${esc((ind.entity || 'competitor').replace(/s$/, ''))}; colour, shape and shaded region show its group. Groups were found on all ${b.attrs.length} attributes, so a region can look stretched on this 2-D view. Hover for values.${lowFid.length ? ' Less than 40% of these profiles shows on the two axes, so read their position with care: ' + lowFid.map(esc).join(', ') + '.' : ''}`
+      : 'This is the hand-drawn way: two raw attributes as axes, with the same data-derived groups. Where groups overlap here, these two axes alone would have hidden them. Switch back to "Axes from PCA" to see the data-chosen map.';
   }
 
   // ---------- groups ----------
+  // Traits: where this group differs most from the REST of the industry (in SD units).
   function groupTraits(res, attrs, g, n = 3) {
-    const z = res.profiles[g].zMeans;
-    return attrs.map((a, j) => ({ a, z: z[j] })).filter(t => Math.abs(t.z) >= 0.5).sort((x, y) => Math.abs(y.z) - Math.abs(x.z)).slice(0, n);
+    const k = res.k, prof = res.profiles;
+    const nG = prof[g].members.length, nAll = res.labels.length;
+    return attrs.map((a, j) => {
+      const zg = prof[g].zMeans[j];
+      const restMean = nAll > nG ? (0 - zg * nG) / (nAll - nG) : 0; // overall mean of z is 0
+      return { a, z: zg, d: zg - restMean };
+    }).filter(t => Math.abs(t.d) >= 0.6).sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, n);
   }
-  function traitWord(t) { return (t.z > 0 ? (t.a.hi || 'high ' + (t.a.short || t.a.label)) : (t.a.lo || 'low ' + (t.a.short || t.a.label))); }
+  function traitWord(t) { return (t.d > 0 ? (t.a.hi || 'high ' + (t.a.short || t.a.label)) : (t.a.lo || 'low ' + (t.a.short || t.a.label))); }
+  function curatedName(res, g) {
+    const c = current && current.curated;
+    if (!c) return null;
+    const names = res.profiles[g].members.map(i => current.b.rows[i].name).sort().join('|');
+    const hit = c.find(x => x.members.slice().sort().join('|') === names);
+    return hit ? hit.name : null;
+  }
   function groupName(res, attrs, g) {
+    const cur = curatedName(res, g);
+    if (cur) return cur;
     const tr = groupTraits(res, attrs, g, 2);
-    if (!tr.length) return 'near the industry average';
+    if (!tr.length) return 'Middle of the pack';
     const s = tr.map(traitWord).join(', ');
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
   function renderGroups(ind, b, res) {
-    const html = [];
-    for (let g = 0; g < res.k; g++) {
+    const side = [], detail = [];
+    const order = [...Array(res.k).keys()];
+    order.forEach(g => {
       const pr = res.profiles[g];
-      const tr = groupTraits(res, b.attrs, g, 4);
+      const tr = groupTraits(res, b.attrs, g, 3);
       const stab = res.groupStability[g];
-      const mem = pr.members.map(i => {
-        const s = res.silhouette.values[i];
-        const flag = s < 0 ? '<span class="flag">borderline</span>' : '';
-        return `<li>${esc(b.rows[i].name)}${b.rows[i].c.user ? ' <span class="badge user">added</span>' : ''}${flag}</li>`;
-      }).join('');
-      html.push(`<div class="group"><h3>${swatch(g)} Group ${g + 1}: ${esc(groupName(res, b.attrs, g))}</h3>
-        <div class="traits">${tr.length ? tr.map(t => `${esc(t.a.short || t.a.label)} ${signed(t.z, 1)} SD`).join(' · ') : 'No attribute is more than half an SD from average.'}</div>
-        <ul>${mem}</ul>
-        <div class="stab">${stab === null ? 'Single member, so no stability score.' : `Stability ${Math.round(stab * 100)}%: members stayed together in ${Math.round(stab * 100)}% of resamples.`}</div></div>`);
-    }
-    $('#groups').innerHTML = html.join('');
+      const name = groupName(res, b.attrs, g);
+      const why = tr.length ? tr.map(t => traitWord(t)).join(' · ') : 'close to the industry on every attribute';
+      const chips = pr.members.map(i => `<span class="member${res.silhouette.values[i] < 0 ? ' border' : ''}" title="${res.silhouette.values[i] < 0 ? 'Borderline: almost as close to another group' : ''}">${esc(b.rows[i].name)}${res.silhouette.values[i] < 0 ? ' ·?' : ''}</span>`).join('');
+      side.push(`<div class="gitem"><div class="gitem-head">${swatch(g)} ${esc(name)} <span class="n">${pr.members.length} · ${stab === null ? 'single' : Math.round(stab * 100) + '% stable'}</span></div><div class="why">${esc(why.charAt(0).toUpperCase() + why.slice(1))}</div><div class="members">${chips}</div></div>`);
+      detail.push(`<div class="group"><h3>${swatch(g)} Group ${g + 1}: ${esc(name)}</h3>
+        <div class="traits">${tr.length ? tr.map(t => `${esc(t.a.short || t.a.label)} ${signed(t.d, 1)} SD vs. the rest`).join(' · ') : 'No attribute differs from the rest by more than 0.6 SD.'}</div>
+        <ul>${pr.members.map(i => `<li>${esc(b.rows[i].name)}${b.rows[i].c.user ? ' <span class="badge user">added</span>' : ''}${res.silhouette.values[i] < 0 ? '<span class="flag">borderline</span>' : ''}</li>`).join('')}</ul>
+        <div class="stab">${stab === null ? 'Single member: treat as an outlier, not a group.' : `Stayed together in ${Math.round(stab * 100)}% of 200 resamples.`}</div></div>`);
+    });
+    side.push('<p class="note">"% stable" is how often the members stayed together when the competitor list was resampled 200 times. A "?" marks a borderline member.</p>');
+    $('#groupsSide').innerHTML = side.join('');
+    $('#groups').innerHTML = detail.join('');
   }
 
   // ---------- heatmap ----------
@@ -477,7 +501,7 @@
     let h = '<table class="data"><thead><tr><th class="name">Use</th><th class="name">Competitor</th><th class="name">Group</th>';
     b.attrsAll.forEach(a => {
       const on = !b.offA.has(a.key);
-      h += `<th class="${on ? '' : 'off'}" title="${esc(a.definition || '')}"><input type="checkbox" class="colchk" data-key="${esc(a.key)}" ${on ? 'checked' : ''} aria-label="Use ${esc(a.label)}">${esc(a.label)}${a.log ? '<br><span style="font-weight:400">log scale</span>' : ''}${a.dimension ? `<br><span style="font-weight:400;font-style:italic">${esc(a.dimension)}</span>` : ''}</th>`;
+      h += `<th class="${on ? '' : 'off'}" title="${esc(a.definition || '')}"><input type="checkbox" class="colchk" data-key="${esc(a.key)}" ${on ? 'checked' : ''} aria-label="Use ${esc(a.label)}">${esc(a.label)}${a.unit ? `<span class="dim">${esc(a.unit)}${a.log ? ', log scale' : ''}</span>` : ''}${a.dimension ? `<span class="dim">${esc(a.dimension)}</span>` : ''}</th>`;
     });
     h += '<th class="name"></th></tr></thead><tbody>';
     b.rowsAll.forEach(r => {
@@ -497,9 +521,9 @@
     h += '</tbody></table>';
     $('#table').innerHTML = h;
     // definitions & sources
-    let d = '<dl class="attr-defs">';
-    b.attrsAll.forEach(a => { d += `<dt>${esc(a.label)}${a.unit ? ' (' + esc(a.unit) + ')' : ''}${a.dimension ? ' · ' + esc(a.dimension) : ''}</dt><dd>${esc(a.definition || '')}${a.source ? ` Source: ${a.source.url ? `<a href="${esc(a.source.url)}" target="_blank" rel="noopener">${esc(a.source.name)}</a>` : esc(a.source.name)}.` : ''}</dd>`; });
-    d += '</dl>';
+    let d = '<h3 class="mt">Attribute definitions</h3><div class="attr-defs">';
+    b.attrsAll.forEach(a => { d += `<div><b>${esc(a.label)}${a.dimension ? ' · ' + esc(a.dimension) : ''}</b><span>${esc(a.definition || '')}${a.source ? ` Source: ${a.source.url ? `<a href="${esc(a.source.url)}" target="_blank" rel="noopener">${esc(a.source.name)}</a>` : esc(a.source.name)}.` : ' Source: linked per value.'}</span></div>`; });
+    d += '</div>';
     if (ind.caveats && ind.caveats.length) d += '<div class="warnbox"><b>Data caveats.</b> ' + ind.caveats.map(esc).join(' ') + '</div>';
     $('#attrDefs').innerHTML = d;
     // events
@@ -636,7 +660,17 @@ Example Coffee F,640,4.80,70,4.2,210000,90,https://example.com/f`;
     populateIndustrySelect();
     $('#industry').addEventListener('change', e => { state.id = e.target.value; state.k = 'auto'; run(); });
     $('#kSelect').addEventListener('change', e => { state.k = e.target.value; run(); });
-    $('#axisMode').addEventListener('change', e => { state.axisMode = e.target.value; $('#attrAxes').classList.toggle('hidden', state.axisMode !== 'attrs'); renderMap(current.ind, current.b, current.res); });
+    document.querySelectorAll('.seg button').forEach(btn => btn.addEventListener('click', () => {
+      state.axisMode = btn.dataset.mode;
+      document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === btn));
+      $('#attrAxes').classList.toggle('hidden', state.axisMode !== 'attrs');
+      $('#showArrows').parentElement.classList.toggle('hidden', state.axisMode !== 'pca');
+      renderMap(current.ind, current.b, current.res);
+    }));
+    document.querySelectorAll('.tabs button').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === btn));
+      document.querySelectorAll('.tabpanel').forEach(p => p.classList.toggle('on', p.id === 'tab-' + btn.dataset.tab));
+    }));
     $('#xAttr').addEventListener('change', e => { state.xAttr = e.target.value; renderMap(current.ind, current.b, current.res); });
     $('#yAttr').addEventListener('change', e => { state.yAttr = e.target.value; renderMap(current.ind, current.b, current.res); });
     $('#showArrows').addEventListener('change', e => { state.arrows = e.target.checked; renderMap(current.ind, current.b, current.res); });
@@ -665,10 +699,6 @@ Example Coffee F,640,4.80,70,4.2,210000,90,https://example.com/f`;
       }
     });
   }
-  // add delete button for custom industries
-  const _renderIntro = renderIntro;
-  renderIntro = function (ind, b) { _renderIntro(ind, b); if (ind.custom) $('#industryIntro').insertAdjacentHTML('beforeend', '<button class="btn ghost small" id="delInd">Delete this industry</button>'); };
-
   window.CMTApp = { state, run, get current() { return current; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

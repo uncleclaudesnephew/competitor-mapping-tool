@@ -879,5 +879,16 @@ CMT.register({
  "caveats": [
   "About half of the values were read directly from brand websites or retailer listings; the rest are LLM-assisted research estimates, marked est, with the page where they can be checked.",
   "Coded scores (sourcing claims, grocery reach, footprint) are judgement calls using the rules in the definitions."
- ]
+ ],
+ "groupNames": [
+  {"members": ["Jacobsen Salt Co.","Spiceology","Spicewalla","Kosmos Q","Simply Organic"], "name": "Modern flavor brands"},
+  {"members": ["Maldon","Celtic Sea Salt","Redmond Real Salt","Morton Salt"], "name": "Salt houses"},
+  {"members": ["Burlap & Barrel","Diaspora Co.","Flatiron Pepper Co."], "name": "Single-origin importers"},
+  {"members": ["The Spice House","Penzeys"], "name": "Spice shops with own stores"},
+  {"members": ["McCormick","Badia"], "name": "Mass spice giants"}
+ ],
+ "reading": {
+  "pc1": "Mass-market heritage versus young premium. Left: old brands sold in every grocery store and abroad, heavy on salt. Right: young brands charging far more per ounce.",
+  "pc2": "Breadth versus provenance. Top: huge catalogs (McCormick, Badia, the spice shops). Bottom: narrow lines built on a sourcing story or on salt alone."
+ }
 });

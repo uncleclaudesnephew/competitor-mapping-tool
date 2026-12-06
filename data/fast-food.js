@@ -46,8 +46,8 @@ CMT.register({
    "fmt": "int",
    "log": true,
    "dimension": "Geographic footprint",
-   "hi": "many locations",
-   "lo": "few locations",
+   "hi": "huge store network",
+   "lo": "smaller network",
    "definition": "Total US restaurants at end of 2025.",
    "source": {
     "name": "QSR magazine, QSR 50 2026",
@@ -79,7 +79,7 @@ CMT.register({
    "log": false,
    "dimension": "Momentum",
    "hi": "expanding fast",
-   "lo": "shrinking",
+   "lo": "slow unit growth",
    "definition": "Change in total units from 2024 divided by 2024 units (computed).",
    "source": {
     "name": "QSR magazine, QSR 50 2026",
@@ -1135,5 +1135,13 @@ CMT.register({
   "QSR magazine estimated the figures for Starbucks, Chick-fil-A, Subway, Panera, Papa Johns and Little Caesars (marked est).",
   "Sales per unit is not the same as price: it mixes price, traffic and unit size.",
   "Chains in the QSR 50 without an ACSI 2026 score (e.g. Whataburger, In-N-Out, Dutch Bros) were left out rather than imputed."
- ]
+ ],
+ "groupNames": [
+  {"members": ["McDonald's","Starbucks","Taco Bell","Dunkin'","Wendy's","Burger King","Domino's","Subway","Popeyes","Sonic","Pizza Hut","Dairy Queen","KFC","Arby's","Jack in the Box","Papa Johns","Little Caesars","Jimmy John's"], "name": "Mature mass networks"},
+  {"members": ["Chick-fil-A","Chipotle","Panda Express","Panera Bread","Raising Cane's","Wingstop","Culver's","Jersey Mike's","Five Guys"], "name": "High-volume growth chains"}
+ ],
+ "reading": {
+  "pc1": "Network size versus unit productivity. Right: sprawling, mostly franchised networks with thousands of stores. Left: younger chains that open stores fast and sell far more per restaurant.",
+  "pc2": "Sheer scale. The biggest sales engines (McDonald's, Starbucks, Taco Bell, Chick-fil-A) sit at the top; smaller chains sit at the bottom."
+ }
 });
