@@ -1,4 +1,4 @@
-/* Strategic Group Finder: UI. Reads CMT.industries, runs CMTStats.analyze, draws everything. */
+/* License to Map: UI. Reads CMT.industries, runs CMTStats.analyze, draws everything. */
 (function () {
   'use strict';
   const S = window.CMTStats;
@@ -121,6 +121,7 @@
     renderMap(ind, b, res);
     renderAxes(ind, b, res);
     renderGroups(ind, b, res);
+    renderInsights(ind, b, res);
     renderHeatmap(ind, b, res);
     renderSilChart(res);
     renderElbow(res);
@@ -143,10 +144,9 @@
     const chips = [
       `<b>${b.rows.length}</b> ${esc(ind.entity || 'competitors')}${part ? ' (of ' + b.rowsAll.length + ')' : ''}`,
       `<b>${b.attrs.length}</b> attributes${part && b.attrs.length !== b.attrsAll.length ? ' (of ' + b.attrsAll.length + ')' : ''}`,
-      `<b>${res.k}</b> groups ${state.k === 'auto' ? 'picked by silhouette' : 'set by you'}`,
-      `map shows <b>${Math.round((ev[0] + (ev[1] || 0)) * 100)}%</b> of variation`,
-      `separation <b>${res.silhouette.mean.toFixed(2)}</b> silhouette`,
-      `Ward cross-check <b>${res.wardARI.toFixed(2)}</b> ARI`
+      `<b>${res.k}</b> groups ${state.k === 'auto' ? 'found by the data' : 'set by you'}`,
+      `map shows <b>${Math.round((ev[0] + (ev[1] || 0)) * 100)}%</b> of the variation`,
+      `<b>${res.silhouette.mean >= 0.5 ? 'clear' : res.silhouette.mean >= 0.25 ? 'real but overlapping' : 'weak'}</b> groups (silhouette ${res.silhouette.mean.toFixed(2)})`
     ];
     $('#statTiles').innerHTML = chips.map(c => `<span class="chip">${c}</span>`).join('');
   }
@@ -426,6 +426,45 @@
     side.push('<p class="note">"% stable" is how often the members stayed together when the competitor list was resampled 200 times. A "?" marks a borderline member.</p>');
     $('#groupsSide').innerHTML = side.join('');
     $('#groups').innerHTML = detail.join('');
+  }
+
+  // ---------- quick insights ----------
+  function renderInsights(ind, b, res) {
+    const N = i => esc(b.rows[i].name);
+    const G = g => `${swatch(g)} ${esc(groupName(res, b.attrs, g))}`;
+    const cards = [];
+    const card = (ico, eyebrow, head, detail, cls = '') => cards.push(`<div class="ins ${cls}"><div class="eyebrow"><span class="ico">${ico}</span>${eyebrow}</div><div class="head">${head}</div><div class="detail">${detail}</div></div>`);
+    // curated surprise (default view only)
+    if (current.curated && ind.surprise) card('!', 'The surprise', esc(ind.surprise.head), esc(ind.surprise.detail), 'feature');
+    // biggest divide
+    const ax = axisSummary(res, b.attrs, 0);
+    const top = ax.items[0], opp = ax.items.find(i => Math.sign(i.r) !== Math.sign(top.r) && Math.abs(i.r) >= 0.45);
+    const nm = i => esc(i.a.short || i.a.label);
+    card('↔', 'Biggest divide', opp ? `${nm(top)} vs. ${nm(opp)}` : nm(top),
+      `The left–right axis explains ${Math.round(res.pca.explained[0] * 100)}% of all variation. ${opp ? `Competitors high on ${nm(top)} tend to be low on ${nm(opp)} (r = ${top.r.toFixed(2)} and ${opp.r.toFixed(2)} with the axis).` : `It is mostly ${nm(top)} (r = ${top.r.toFixed(2)}).`}`);
+    // closest rivals
+    let pi = 0; res.nearest.forEach((n, i) => { if (n.distance < res.nearest[pi].distance) pi = i; });
+    const pj = res.nearest[pi].index;
+    card('⇄', 'Closest rivals', `${N(pi)} &amp; ${N(pj)}`, `The most alike pair on all ${b.attrs.length} attributes${res.labels[pi] === res.labels[pj] ? ', in the same group' : ', yet in different groups'}. If one moves, the other feels it first.`);
+    // lone wolf
+    let li = 0; res.nearest.forEach((n, i) => { if (n.distance > res.nearest[li].distance) li = i; });
+    const lp = groupTraits(res, b.attrs, res.labels[li], 1);
+    card('◎', 'Lone wolf', N(li), `Farthest from its nearest neighbour (${N(res.nearest[li].index)}). No one else plays quite its game, so its group is a loose fit${res.silhouette.values[li] < 0.1 ? ' (silhouette ' + res.silhouette.values[li].toFixed(2) + ')' : ''}.`);
+    // tightest & loosest group
+    const st = res.groupStability.map((s, g) => [s, g]).filter(([s]) => s !== null);
+    if (st.length) {
+      const hi = st.reduce((a, x) => (x[0] > a[0] ? x : a)), lo = st.reduce((a, x) => (x[0] < a[0] ? x : a));
+      card('■', 'Most solid group', G(hi[1]), `Its members stayed together in ${Math.round(hi[0] * 100)}% of 200 resampled versions of the industry. This group is real.`);
+      if (lo[1] !== hi[1] && lo[0] < 0.75) card('?', 'Softest group', G(lo[1]), `Stayed together in only ${Math.round(lo[0] * 100)}% of resamples. Treat its boundary as a sketch, not a wall${res.silhouette.values.some((v, i) => v < 0 && res.labels[i] === lo[1]) ? '; ' + res.silhouette.values.map((v, i) => [v, i]).filter(([v, i]) => v < 0 && res.labels[i] === lo[1]).map(([, i]) => N(i)).join(', ') + ' could belong elsewhere' : ''}.`);
+    }
+    // what decides the groups
+    const d = res.dropOne.slice().sort((x, y) => x.ari - y.ari)[0];
+    if (d) card('⚑', 'What decides the groups', esc(d.label), `Remove it and the grouping changes the most (agreement ${d.ari.toFixed(2)}, where 1 means unchanged). ${d.ari >= 0.8 ? 'Even so, the groups barely move: no single attribute runs the show.' : 'Get this attribute right before trusting a boundary.'}`);
+    // hidden from the map
+    let fi = 0; res.mapFidelity.forEach((f, i) => { if (f < res.mapFidelity[fi]) fi = i; });
+    card('◐', 'Hidden by the map', N(fi), `Only ${Math.round(res.mapFidelity[fi] * 100)}% of its profile shows on the two axes, so its spot on the map misleads. Its group comes from all ${b.attrs.length} attributes; check the table.`);
+    const feat = cards.filter(c => c.includes('ins feature')), rest = cards.filter(c => !c.includes('ins feature'));
+    $('#insights').innerHTML = feat.concat(rest.slice(0, 6)).join('');
   }
 
   // ---------- heatmap ----------

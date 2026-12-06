@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Strategic Group Finder: let the data draw the competitor map</title>
+<title>License to Map: competitor intel, eyes only</title>
 <meta name="description" content="Pick an industry or add your own competitors. PCA picks the map's axes and k-means finds the strategic groups, computed live in your browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%224%22 fill=%22%2314213d%22/%3E%3Ccircle cx=%225%22 cy=%2211%22 r=%222.5%22 fill=%22%234ea1ff%22/%3E%3Crect x=%229%22 y=%223%22 width=%224%22 height=%224%22 fill=%22%23ff8a4c%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
@@ -12,15 +12,16 @@
 <header class="appbar">
   <div class="appbar-in">
     <div class="brand">
-      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#14213d"/><circle cx="10" cy="21" r="4" fill="#4ea1ff"/><circle cx="15.5" cy="16" r="2.6" fill="#4ea1ff"/><rect x="18.5" y="7" width="7" height="7" rx="1.5" fill="#ff8a4c"/><path d="M22 18l4 7h-8z" fill="#19c39c"/></svg>
-      <div><div class="title">Strategic Group Finder</div><div class="tag">The data picks the axes and the groups</div></div>
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0b1630"/><circle cx="16" cy="16" r="10" fill="none" stroke="#4ea1ff" stroke-width="1.6"/><circle cx="16" cy="16" r="5.5" fill="none" stroke="#4ea1ff" stroke-width="1.2" opacity=".7"/><path d="M16 3v6M16 23v6M3 16h6M23 16h6" stroke="#4ea1ff" stroke-width="1.4"/><circle cx="16" cy="16" r="2" fill="#ff8a4c"/></svg>
+      <div><div class="title">License to Map</div><div class="tag">Competitor intel · eyes only</div></div>
     </div>
     <label class="picker"><span>Industry</span><select id="industry" aria-label="Industry"></select></label>
     <div class="actions">
       <button id="btnAdd" class="btn">+ Add competitor</button>
-      <button id="btnNewInd" class="btn">+ New industry</button>
-      <button id="btnExport" class="btn ghost" title="Download this industry as CSV">Export CSV</button>
-      <button id="btnPrint" class="btn ghost" title="Print or save the full analysis as PDF">Print</button>
+      <button id="btnNewInd" class="btn ghost">+ New industry</button>
+      <span class="divider" aria-hidden="true"></span>
+      <button id="btnExport" class="btn ghost quiet" title="Download this industry as CSV">CSV</button>
+      <button id="btnPrint" class="btn ghost quiet" title="Print or save the full analysis as PDF">Print</button>
     </div>
   </div>
 </header>
@@ -50,13 +51,19 @@
     </div>
 
     <aside class="card findings">
-      <h2>What the data found</h2>
+      <h2>The groups</h2>
       <div id="groupsSide"></div>
-      <h2 class="mt">What the axes turned out to mean</h2>
+      <h2 class="mt">What the axes mean</h2>
       <div id="axesSide"></div>
     </aside>
   </section>
 
+  <section class="card insights-card" aria-labelledby="insTitle">
+    <div class="sec-head"><h2 id="insTitle">Quick insights</h2><span class="sec-sub">The briefing in 30 seconds, computed from the current map</span></div>
+    <div id="insights" class="insights"></div>
+  </section>
+
+  <div class="sec-head under"><h2>Under the hood</h2><span class="sec-sub">Sources, method and the checks behind the map</span></div>
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="data" class="on">Data &amp; sources</button>
     <button role="tab" data-tab="profiles">Group profiles</button>
@@ -102,7 +109,7 @@
 </main>
 
 <footer class="foot"><div class="page">
-  <p>Reusable, open source and login-free: <a href="https://github.com/uncleclaudesnephew/competitor-mapping-tool">github.com/uncleclaudesnephew/competitor-mapping-tool</a>. All math runs in your browser. Anything you add is saved only in this browser.</p>
+  <p><b>License to Map</b> is reusable, open source and login-free: <a href="https://github.com/uncleclaudesnephew/competitor-mapping-tool">github.com/uncleclaudesnephew/competitor-mapping-tool</a>. All math runs in your browser. Anything you add is saved only in this browser.</p>
 </div></footer>
 
 <!-- Add competitor dialog -->

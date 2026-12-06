@@ -1,4 +1,4 @@
-/* Strategic Group Finder: statistics engine.
+/* License to Map: statistics engine.
  * Plain JavaScript, no dependencies. Runs in the browser and in Node (for tests).
  * Everything the map shows is computed here, live, from the attribute table.
  */

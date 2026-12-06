@@ -1,4 +1,6 @@
-# Strategic Group Finder
+# License to Map
+
+*Competitor intel, eyes only.* (Formerly "Strategic Group Finder".)
 
 **Live tool:** https://uncleclaudesnephew.github.io/competitor-mapping-tool/
 

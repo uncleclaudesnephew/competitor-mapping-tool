@@ -923,5 +923,9 @@ CMT.register({
   "pc2": "Breadth versus provenance. Top: the biggest catalogs (McCormick, Badia), then broad flavor brands (Spicewalla, Spiceology). Bottom: narrow lines built on a sourcing story (Diaspora, Burlap & Barrel) or on salt alone (Celtic, Maldon)."
  },
  "unmeasured": "Revenue, marketing spend, customer reviews and margins",
- "selection": "Sixteen brands chosen to span salt, spice and BBQ-rub sellers. Store brands (Great Value, Kroger) and Silk Road Salts are left out; adding store brands would make every name brand look more premium."
+ "selection": "Sixteen brands chosen to span salt, spice and BBQ-rub sellers. Store brands (Great Value, Kroger) and Silk Road Salts are left out; adding store brands would make every name brand look more premium.",
+ "surprise": {
+  "head": "A small BBQ-rub brand plays the giants' game",
+  "detail": "Kosmos Q, a 17-year-old Oklahoma rub maker, groups with McCormick and Badia (99% of resamples): it costs about $1 an ounce, is listed at Kroger and sells in the UK and Switzerland. Size isn't the dividing line here; the business model is."
+ }
 });
