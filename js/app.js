@@ -440,7 +440,8 @@
     const ax = axisSummary(res, b.attrs, 0);
     const top = ax.items[0], opp = ax.items.find(i => Math.sign(i.r) !== Math.sign(top.r) && Math.abs(i.r) >= 0.45);
     const nm = i => esc(i.a.short || i.a.label);
-    card('↔', 'Biggest divide', opp ? `${nm(top)} vs. ${nm(opp)}` : nm(top),
+    const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+    card('↔', 'Biggest divide', cap(opp ? `${nm(top)} vs. ${nm(opp)}` : nm(top)),
       `The left–right axis explains ${Math.round(res.pca.explained[0] * 100)}% of all variation. ${opp ? `Competitors high on ${nm(top)} tend to be low on ${nm(opp)} (r = ${top.r.toFixed(2)} and ${opp.r.toFixed(2)} with the axis).` : `It is mostly ${nm(top)} (r = ${top.r.toFixed(2)}).`}`);
     // closest rivals
     let pi = 0; res.nearest.forEach((n, i) => { if (n.distance < res.nearest[pi].distance) pi = i; });
