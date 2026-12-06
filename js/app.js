@@ -1,0 +1,674 @@
+/* Strategic Group Finder: UI. Reads CMT.industries, runs CMTStats.analyze, draws everything. */
+(function () {
+  'use strict';
+  const S = window.CMTStats;
+  const $ = s => document.querySelector(s);
+  const el = (tag, attrs = {}, html) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (html !== undefined) e.innerHTML = html; return e; };
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const NS = 'http://www.w3.org/2000/svg';
+  const svgEl = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+
+  // Group identity: color + marker shape + name (never color alone).
+  // First six hues validated for all-pairs normal-vision separation; shapes carry identity for colour-blind readers.
+  const COLORS = ['#257de0', '#f47230', '#00b894', '#8a3ffc', '#d12771', '#7d5800', '#4d4d4d', '#0f8a8a'];
+  const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'tri-down', 'cross', 'star', 'hex'];
+  function shapePath(shape, r) {
+    const p = [];
+    const poly = pts => 'M' + pts.map(q => q[0].toFixed(2) + ',' + q[1].toFixed(2)).join('L') + 'Z';
+    switch (shape) {
+      case 'square': return poly([[-r * .88, -r * .88], [r * .88, -r * .88], [r * .88, r * .88], [-r * .88, r * .88]]);
+      case 'triangle': return poly([[0, -r * 1.15], [r * 1.05, r * .8], [-r * 1.05, r * .8]]);
+      case 'tri-down': return poly([[0, r * 1.15], [r * 1.05, -r * .8], [-r * 1.05, -r * .8]]);
+      case 'diamond': return poly([[0, -r * 1.2], [r * 1.05, 0], [0, r * 1.2], [-r * 1.05, 0]]);
+      case 'cross': { const a = r * .38, b = r * 1.05; return poly([[-a, -b], [a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]]); }
+      case 'star': { for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * .5 : r * 1.2, t = -Math.PI / 2 + i * Math.PI / 5; p.push([rr * Math.cos(t), rr * Math.sin(t)]); } return poly(p); }
+      case 'hex': { for (let i = 0; i < 6; i++) { const t = i * Math.PI / 3; p.push([r * Math.cos(t), r * Math.sin(t)]); } return poly(p); }
+      default: return `M${-r},0a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`;
+    }
+  }
+  const swatch = g => `<svg width="16" height="16" viewBox="-8 -8 16 16" aria-hidden="true"><path d="${shapePath(SHAPES[g % 8], 5.5)}" fill="${COLORS[g % 8]}" stroke="#fff" stroke-width="1"/></svg>`;
+
+  // ---------- formatting ----------
+  function fmt(v, f) {
+    if (v === null || v === undefined || v === '' || !isFinite(+v)) return '–';
+    v = +v;
+    switch (f) {
+      case 'money2': return '$' + v.toFixed(2);
+      case 'money0': return '$' + Math.round(v).toLocaleString('en-US');
+      case 'moneyB': return '$' + (v >= 100 ? Math.round(v) : v.toFixed(1)) + 'B';
+      case 'moneyM': return '$' + Math.round(v).toLocaleString('en-US') + 'M';
+      case 'moneyK': return '$' + Math.round(v).toLocaleString('en-US') + 'K';
+      case 'int': return Math.round(v).toLocaleString('en-US');
+      case 'pct': return (Math.round(v * 10) / 10) + '%';
+      case 'dec1': return v.toFixed(1);
+      case 'dec2': return v.toFixed(2);
+      case 'yn': return v ? 'Yes' : 'No';
+      default: return Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-US') : (Math.round(v * 100) / 100).toString();
+    }
+  }
+  const signed = (v, d = 2) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d);
+
+  // ---------- persistence (this browser only) ----------
+  const STORE_KEY = 'cmt.v2';
+  function loadStore() {
+    try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s && typeof s === 'object') return Object.assign({ custom: [], additions: {}, offRows: {}, offAttrs: {} }, s); } catch (e) { /* ignore */ }
+    return { custom: [], additions: {}, offRows: {}, offAttrs: {} };
+  }
+  let store = loadStore();
+  const saveStore = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* storage full or blocked */ } };
+
+  // ---------- state ----------
+  const state = { id: null, k: 'auto', axisMode: 'pca', xAttr: null, yAttr: null, arrows: false };
+  let current = null; // {ind, rows, attrs, res}
+
+  const allIndustries = () => CMT.industries.concat(store.custom);
+  const findIndustry = id => allIndustries().find(i => i.id === id);
+
+  function populateIndustrySelect() {
+    const sel = $('#industry'); sel.innerHTML = '';
+    const g1 = el('optgroup', { label: 'Preloaded industries (sourced data)' });
+    CMT.industries.forEach(i => g1.appendChild(el('option', { value: i.id }, esc(i.name) + ' · ' + i.competitors.length)));
+    sel.appendChild(g1);
+    if (store.custom.length) {
+      const g2 = el('optgroup', { label: 'Your industries (this browser)' });
+      store.custom.forEach(i => g2.appendChild(el('option', { value: i.id }, esc(i.name) + ' · ' + i.competitors.length)));
+      sel.appendChild(g2);
+    }
+    sel.value = state.id;
+  }
+
+  function buildRows(ind) {
+    const adds = (store.additions[ind.id] || []).map(c => Object.assign({ user: true }, c));
+    const comps = ind.competitors.concat(adds);
+    const off = new Set(store.offRows[ind.id] || []);
+    const offA = new Set(store.offAttrs[ind.id] || []);
+    const attrsAll = ind.attributes;
+    const rowsAll = comps.map(c => ({ name: c.name, values: c.v, c, on: !off.has(c.name) }));
+    return { rowsAll, attrsAll, rows: rowsAll.filter(r => r.on), attrs: attrsAll.filter(a => !offA.has(a.key)), offA, off };
+  }
+  const isDefaultConfig = (ind, b) => !(store.additions[ind.id] || []).length && b.off.size === 0 && b.offA.size === 0 && !ind.custom;
+
+  // ---------- main run ----------
+  function run() {
+    const ind = findIndustry(state.id) || CMT.industries[0];
+    state.id = ind.id;
+    if (location.hash.slice(1) !== ind.id) history.replaceState(null, '', '#' + ind.id);
+    const b = buildRows(ind);
+    $('#errorBox').classList.add('hidden');
+    renderIntro(ind, b);
+    let res = null;
+    try {
+      res = S.analyze(b.rows, b.attrs, { k: state.k });
+    } catch (e) {
+      current = { ind, b, res: null };
+      showError(e.message);
+      renderTable(ind, b, null);
+      return;
+    }
+    current = { ind, b, res };
+    // k options
+    const ks = $('#kSelect'); const prev = state.k; ks.innerHTML = '<option value="auto">Auto (best silhouette: k = ' + res.bestK + ')</option>';
+    for (let k = 2; k <= res.kMax; k++) ks.appendChild(el('option', { value: k }, String(k) + ' groups'));
+    ks.value = String(prev); if (ks.value !== String(prev)) { ks.value = 'auto'; state.k = 'auto'; }
+    // attribute axis selects
+    ['#xAttr', '#yAttr'].forEach((s, i) => {
+      const sel = $(s); const keep = i ? state.yAttr : state.xAttr; sel.innerHTML = '';
+      b.attrs.forEach(a => sel.appendChild(el('option', { value: a.key }, esc(a.label))));
+      sel.value = keep && b.attrs.some(a => a.key === keep) ? keep : (b.attrs[i] || b.attrs[0]).key;
+      if (i) state.yAttr = sel.value; else state.xAttr = sel.value;
+    });
+    renderTiles(ind, b, res);
+    renderMap(ind, b, res);
+    renderAxes(ind, b, res);
+    renderGroups(ind, b, res);
+    renderHeatmap(ind, b, res);
+    renderSilChart(res);
+    renderScree(res);
+    renderRobust(ind, b, res);
+    renderTable(ind, b, res);
+    renderMethod(ind, b, res);
+    document.body.dataset.ready = '1';
+  }
+  function showError(msg) { const e = $('#errorBox'); e.textContent = msg + ' Re-tick some rows or columns in the table below, or add competitors.'; e.classList.remove('hidden'); }
+
+  // ---------- intro & tiles ----------
+  function renderIntro(ind, b) {
+    const own = ind.custom ? '<span class="badge user">your industry</span>' : '';
+    $('#industryIntro').innerHTML = `<h2>${esc(ind.name)} ${own}</h2><p>${ind.blurb ? esc(ind.blurb) : ''}</p>` +
+      `<p class="meta">${b.rowsAll.length} ${esc(ind.entity || 'competitors')} · ${b.attrsAll.length} attributes${ind.collected ? ' · data collected ' + esc(ind.collected) : ''}${b.rows.length !== b.rowsAll.length || b.attrs.length !== b.attrsAll.length ? ` · <b>using ${b.rows.length} of ${b.rowsAll.length} rows and ${b.attrs.length} of ${b.attrsAll.length} attributes</b>` : ''}</p>`;
+  }
+  function renderTiles(ind, b, res) {
+    const ev = res.pca.explained;
+    const tiles = [
+      ['Competitors mapped', b.rows.length, `${b.attrs.length} attributes each`],
+      ['Groups found', res.k, state.k === 'auto' ? 'k picked by silhouette' : 'k set by you (best: ' + res.bestK + ')'],
+      ['Variation the map shows', Math.round((ev[0] + (ev[1] || 0)) * 100) + '%', `PC1 ${Math.round(ev[0] * 100)}% + PC2 ${Math.round((ev[1] || 0) * 100)}%`],
+      ['Group separation', res.silhouette.mean.toFixed(2), 'mean silhouette, −1 to 1'],
+      ['Agreement with Ward', res.wardARI.toFixed(2), 'adjusted Rand index, 1 = identical']
+    ];
+    $('#statTiles').innerHTML = tiles.map(t => `<div class="tile"><div class="label">${t[0]}</div><div class="value">${t[1]}</div><div class="hint">${t[2]}</div></div>`).join('');
+  }
+
+  // ---------- axis interpretation ----------
+  function axisSummary(res, attrs, pcIdx) {
+    const corr = res.pca.corr[pcIdx] || [];
+    const items = attrs.map((a, j) => ({ a, r: corr[j] })).sort((x, y) => Math.abs(y.r) - Math.abs(x.r));
+    const strong = items.filter(i => Math.abs(i.r) >= 0.45);
+    const pos = strong.filter(i => i.r > 0).slice(0, 3), neg = strong.filter(i => i.r < 0).slice(0, 3);
+    const nm = i => (i.a.short || i.a.label);
+    return {
+      items, pos, neg,
+      high: pos.length ? 'more ' + pos.map(nm).join(', ') : '',
+      low: neg.length ? 'more ' + neg.map(nm).join(', ') : ''
+    };
+  }
+
+  function renderAxes(ind, b, res) {
+    const out = [];
+    const def = isDefaultConfig(ind, b) && ind.reading;
+    [0, 1].forEach(pc => {
+      const sm = axisSummary(res, b.attrs, pc);
+      const pct = Math.round((res.pca.explained[pc] || 0) * 100);
+      let html = `<div class="axis-block"><h3>${pc ? 'Vertical' : 'Horizontal'} axis: PC${pc + 1} <span class="pct">(${pct}% of variation)</span></h3>`;
+      if (def && ind.reading['pc' + (pc + 1)]) html += `<p><b>Reading:</b> ${esc(ind.reading['pc' + (pc + 1)])}</p>`;
+      html += `<p>${pc ? 'Up' : 'Right'}: ${sm.high ? esc(sm.high) : 'no attribute loads strongly'}. ${pc ? 'Down' : 'Left'}: ${sm.low ? esc(sm.low) : 'no attribute loads strongly'}.</p>`;
+      html += loadingBars(sm.items);
+      html += '</div>';
+      out.push(html);
+    });
+    out.push(`<p class="note">Bars show each attribute's correlation with the axis. Only correlations of 0.45 or more are used to name an axis. ${def ? 'The "Reading" lines are the analyst\'s interpretation of the preloaded data; they disappear if you change the rows or columns, because the axes can change.' : ''}</p>`);
+    $('#axesExplain').innerHTML = out.join('');
+  }
+  function loadingBars(items) {
+    const W = 320, rowH = 20, lw = 128, mid = lw + (W - lw) / 2, half = (W - lw) / 2 - 30;
+    const H = items.length * rowH + 4;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Loadings">`;
+    s += `<line x1="${mid}" x2="${mid}" y1="0" y2="${H}" stroke="#c2c2c2"/>`;
+    items.forEach((it, i) => {
+      const y = i * rowH + 3, w = Math.abs(it.r) * half, x = it.r >= 0 ? mid : mid - w;
+      const col = it.r >= 0 ? '#2370cd' : '#dc3c3d';
+      const op = Math.abs(it.r) >= 0.45 ? 1 : 0.35;
+      s += `<text x="${lw - 6}" y="${y + 12}" text-anchor="end" font-size="11.5" fill="#191919">${esc(trunc(it.a.short || it.a.label, 20))}</text>`;
+      s += `<rect x="${x}" y="${y + 3}" width="${Math.max(1, w)}" height="12" rx="3" fill="${col}" opacity="${op}"/>`;
+      s += `<text x="${it.r >= 0 ? mid + w + 4 : mid - w - 4}" y="${y + 13}" font-size="10.5" fill="#5c5c5c" text-anchor="${it.r >= 0 ? 'start' : 'end'}">${signed(it.r)}</text>`;
+    });
+    return s + '</svg>';
+  }
+  const trunc = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+  // ---------- map ----------
+  function niceTicks(min, max, count = 6) {
+    const span = max - min || 1, step0 = span / count, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => span / s <= count) || mag * 10;
+    const t = []; for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) t.push(+v.toFixed(10));
+    return t;
+  }
+  function hull(pts) {
+    if (pts.length < 3) return pts.slice();
+    const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], up = [];
+    for (const q of p) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+    for (const q of p.slice().reverse()) { while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+  }
+
+  function renderMap(ind, b, res) {
+    const svg = $('#map'); svg.innerHTML = '';
+    const W = Math.max(520, $('#mapWrap').clientWidth || 800);
+    const H = Math.round(Math.min(680, Math.max(440, W * 0.68)));
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
+    const M = { t: 18, r: 22, b: 64, l: 84 };
+    const pw = W - M.l - M.r, ph = H - M.t - M.b;
+    const pcaMode = state.axisMode === 'pca';
+    let xs, ys, xLabel, yLabel, xEnds = ['', ''], yEnds = ['', ''], xa, ya;
+    if (pcaMode) {
+      xs = res.pca.scores.map(s => s[0]); ys = res.pca.scores.map(s => s[1] ?? 0);
+      const ev = res.pca.explained;
+      xLabel = `PC1 · ${Math.round(ev[0] * 100)}% of variation`; yLabel = `PC2 · ${Math.round((ev[1] || 0) * 100)}% of variation`;
+      const a0 = axisSummary(res, b.attrs, 0), a1 = axisSummary(res, b.attrs, 1);
+      xEnds = [a0.low ? '← ' + a0.low : '', a0.high ? a0.high + ' →' : ''];
+      yEnds = [a1.low ? '↓ ' + a1.low : '', a1.high ? '↑ ' + a1.high : ''];
+      $('#mapTitle').textContent = 'Strategic group map (axes chosen by PCA)';
+      $('#mapSub').textContent = 'Position = PCA scores on the first two components. Colour, marker shape and shaded hull = the k-means group, which was found using all attributes, not just these two axes.';
+    } else {
+      const ji = b.attrs.findIndex(a => a.key === state.xAttr), jj = b.attrs.findIndex(a => a.key === state.yAttr);
+      xa = b.attrs[ji]; ya = b.attrs[jj];
+      xs = res.prep.transformed.map(t => t[ji]); ys = res.prep.transformed.map(t => t[jj]);
+      xLabel = xa.label + (xa.log ? ' (log scale)' : ''); yLabel = ya.label + (ya.log ? ' (log scale)' : '');
+      $('#mapTitle').textContent = 'The hand-drawn way: two attributes you pick';
+      $('#mapSub').textContent = 'Same groups (from all attributes), plotted on two raw attributes instead of PCA axes. If the groups overlap here, these two axes alone would have hidden them.';
+    }
+    const pad = (a) => { const mn = Math.min(...a), mx = Math.max(...a), sp = (mx - mn) || 1; return [mn - sp * 0.08, mx + sp * 0.08]; };
+    let [x0, x1] = pad(xs), [y0, y1] = pad(ys);
+    if (pcaMode) { // equal scale on both axes so distances are honest
+      const sx = pw / (x1 - x0), sy = ph / (y1 - y0), s = Math.min(sx, sy);
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      x0 = cx - pw / s / 2; x1 = cx + pw / s / 2; y0 = cy - ph / s / 2; y1 = cy + ph / s / 2;
+    }
+    const X = v => M.l + (v - x0) / (x1 - x0) * pw, Y = v => M.t + ph - (v - y0) / (y1 - y0) * ph;
+    // grid
+    const gGrid = svgEl('g');
+    const xt = niceTicks(x0, x1, Math.max(4, Math.round(pw / 110))), yt = niceTicks(y0, y1, Math.max(4, Math.round(ph / 80)));
+    const tickLbl = (v, a) => { if (!a) return (+v.toFixed(2)).toString(); const raw = a.log ? Math.pow(10, v) - (res.prep.offsets[b.attrs.indexOf(a)] || 0) : v; return fmt(raw, a.fmt); };
+    xt.forEach(v => { gGrid.appendChild(svgEl('line', { x1: X(v), x2: X(v), y1: M.t, y2: M.t + ph, stroke: Math.abs(v) < 1e-9 && pcaMode ? '#c2c2c2' : '#ececec', 'stroke-width': 1 })); const t = svgEl('text', { x: X(v), y: M.t + ph + 16, 'text-anchor': 'middle', 'font-size': 11, fill: '#5c5c5c' }); t.textContent = tickLbl(v, xa); gGrid.appendChild(t); });
+    yt.forEach(v => { gGrid.appendChild(svgEl('line', { x1: M.l, x2: M.l + pw, y1: Y(v), y2: Y(v), stroke: Math.abs(v) < 1e-9 && pcaMode ? '#c2c2c2' : '#ececec', 'stroke-width': 1 })); const t = svgEl('text', { x: M.l - 8, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#5c5c5c' }); t.textContent = tickLbl(v, ya); gGrid.appendChild(t); });
+    gGrid.appendChild(svgEl('rect', { x: M.l, y: M.t, width: pw, height: ph, fill: 'none', stroke: '#c2c2c2' }));
+    svg.appendChild(gGrid);
+    // axis titles and ends
+    const addText = (x, y, str, o = {}) => { const t = svgEl('text', Object.assign({ x, y, 'font-size': 12, fill: '#5c5c5c' }, o)); t.textContent = str; svg.appendChild(t); return t; };
+    addText(M.l + pw / 2, H - 12, xLabel, { 'text-anchor': 'middle', 'font-weight': 600, fill: '#191919' });
+    addText(16, M.t + ph / 2, yLabel, { 'text-anchor': 'middle', 'font-weight': 600, fill: '#191919', transform: `rotate(-90 16 ${M.t + ph / 2})` });
+    if (pcaMode) {
+      addText(M.l, H - 32, trunc(xEnds[0], Math.round(pw / 14)), { 'text-anchor': 'start', 'font-size': 11.5 });
+      addText(M.l + pw, H - 32, trunc(xEnds[1], Math.round(pw / 14)), { 'text-anchor': 'end', 'font-size': 11.5 });
+      const yl = Math.round(ph / 2 / 6.5) - 6;
+      addText(34, M.t, trunc(yEnds[1].replace('↑ ', '') + ' →', yl), { 'text-anchor': 'end', 'font-size': 11.5, transform: `rotate(-90 34 ${M.t})` });
+      addText(34, M.t + ph, trunc('← ' + yEnds[0].replace('↓ ', ''), yl), { 'text-anchor': 'start', 'font-size': 11.5, transform: `rotate(-90 34 ${M.t + ph})` });
+    }
+    // hulls
+    const pts = xs.map((x, i) => [X(x), Y(ys[i])]);
+    const gH = svgEl('g');
+    for (let g = 0; g < res.k; g++) {
+      const mp = pts.filter((_, i) => res.labels[i] === g);
+      const h = hull(mp);
+      const d = 'M' + h.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L') + 'Z';
+      const wrapG = svgEl('g', { opacity: 0.13 });
+      wrapG.appendChild(svgEl('path', { d, fill: COLORS[g % 8], stroke: COLORS[g % 8], 'stroke-width': 30, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      gH.appendChild(wrapG);
+    }
+    svg.appendChild(gH);
+    // biplot arrows
+    if (pcaMode && state.arrows) {
+      const g = svgEl('g');
+      const c = res.pca.corr;
+      const R = 0.85 * Math.min(Math.abs(x1), Math.abs(x0), Math.abs(y1), Math.abs(y0));
+      b.attrs.forEach((a, j) => {
+        const vx = c[0][j] * R, vy = (c[1] ? c[1][j] : 0) * R;
+        g.appendChild(svgEl('line', { x1: X(0), y1: Y(0), x2: X(vx), y2: Y(vy), stroke: '#8a8a8a', 'stroke-width': 1.5, 'marker-end': 'url(#arrowhead)' }));
+        const t = svgEl('text', { x: X(vx * 1.08), y: Y(vy * 1.08) + 4, 'font-size': 11, fill: '#5c5c5c', 'text-anchor': vx >= 0 ? 'start' : 'end', 'font-style': 'italic' }); t.textContent = a.short || a.label; g.appendChild(t);
+      });
+      const defs = svgEl('defs'); const mk = svgEl('marker', { id: 'arrowhead', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' });
+      mk.appendChild(svgEl('path', { d: 'M0,0L10,5L0,10z', fill: '#8a8a8a' })); defs.appendChild(mk); svg.appendChild(defs);
+      svg.appendChild(g);
+    }
+    // points
+    const gP = svgEl('g');
+    const r = 6;
+    pts.forEach((p, i) => {
+      const g = res.labels[i];
+      const node = svgEl('path', { d: shapePath(SHAPES[g % 8], r), transform: `translate(${p[0].toFixed(1)},${p[1].toFixed(1)})`, fill: COLORS[g % 8], stroke: '#fff', 'stroke-width': 2 });
+      gP.appendChild(node);
+    });
+    svg.appendChild(gP);
+    // labels with greedy collision avoidance
+    const placed = pts.map(p => ({ x0: p[0] - r - 2, x1: p[0] + r + 2, y0: p[1] - r - 2, y1: p[1] + r + 2 }));
+    const gL = svgEl('g');
+    const charW = 6.4, fs = 11.5;
+    const order = pts.map((p, i) => i).sort((a, c) => pts[a][0] - pts[c][0]);
+    order.forEach(i => {
+      const p = pts[i], name = b.rows[i].name, w = name.length * charW, h = 13;
+      const cands = [[r + 4, 4, 'start'], [-(r + 4), 4, 'end'], [0, -(r + 6), 'middle'], [0, r + 15, 'middle'], [r + 3, -(r + 2), 'start'], [r + 3, r + 12, 'start'], [-(r + 3), -(r + 2), 'end'], [-(r + 3), r + 12, 'end']];
+      let best = null;
+      for (const [dx, dy, anchor] of cands) {
+        const bx0 = anchor === 'start' ? p[0] + dx : anchor === 'end' ? p[0] + dx - w : p[0] - w / 2;
+        const box = { x0: bx0, x1: bx0 + w, y0: p[1] + dy - h + 3, y1: p[1] + dy + 3 };
+        if (box.x0 < M.l || box.x1 > M.l + pw || box.y0 < M.t || box.y1 > M.t + ph) continue;
+        const hits = placed.filter(q => !(box.x1 < q.x0 || box.x0 > q.x1 || box.y1 < q.y0 || box.y0 > q.y1)).length;
+        if (!best || hits < best.hits) best = { dx, dy, anchor, box, hits };
+        if (hits === 0) break;
+      }
+      if (!best) best = { dx: r + 4, dy: 4, anchor: 'start', box: { x0: p[0], x1: p[0] + w, y0: p[1] - 10, y1: p[1] + 3 }, hits: 9 };
+      placed.push(best.box);
+      const t = svgEl('text', { x: (p[0] + best.dx).toFixed(1), y: (p[1] + best.dy).toFixed(1), 'text-anchor': best.anchor, 'font-size': fs, fill: '#191919', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3, 'stroke-linejoin': 'round' });
+      if (best.hits > 0) t.setAttribute('font-size', 10.5);
+      t.textContent = name + (b.rows[i].c.user ? ' *' : '');
+      gL.appendChild(t);
+    });
+    svg.appendChild(gL);
+    // hover targets
+    const tip = $('#tooltip');
+    const gT = svgEl('g');
+    pts.forEach((p, i) => {
+      const c = svgEl('circle', { cx: p[0], cy: p[1], r: 13, fill: 'transparent', style: 'cursor:pointer' });
+      c.addEventListener('mouseenter', () => showTip(i, p));
+      c.addEventListener('mouseleave', () => tip.classList.add('hidden'));
+      c.addEventListener('focus', () => showTip(i, p));
+      gT.appendChild(c);
+    });
+    svg.appendChild(gT);
+    function showTip(i, p) {
+      const row = b.rows[i], g = res.labels[i], nn = res.nearest[i];
+      let h = `<div style="display:flex;gap:6px;align-items:center">${swatch(g)}<b>${esc(row.name)}</b></div><div style="color:#5c5c5c">Group ${g + 1} · silhouette ${res.silhouette.values[i].toFixed(2)}</div><table>`;
+      b.attrs.forEach((a, j) => { const v = res.prep.raw[i][j]; h += `<tr><td>${esc(a.short || a.label)}</td><td>${v === null ? '<i>imputed</i>' : fmt(v, a.fmt)}</td></tr>`; });
+      h += `</table><div style="margin-top:4px;color:#5c5c5c">Most similar overall: ${esc(b.rows[nn.index].name)}</div>`;
+      if (pcaMode && res.mapFidelity[i] < 0.4) h += `<div class="flag" style="display:inline-block;margin:4px 0 0">only ${Math.round(res.mapFidelity[i] * 100)}% of its profile shows on this map</div>`;
+      tip.innerHTML = h; tip.classList.remove('hidden');
+      const wrapW = $('#mapWrap').clientWidth, scale = wrapW / W;
+      let left = p[0] * scale + 14, top = p[1] * scale + 10;
+      if (left + 300 > wrapW) left = p[0] * scale - 300 - 14;
+      tip.style.left = Math.max(0, left) + 'px'; tip.style.top = Math.max(0, top) + 'px';
+    }
+    // legend
+    $('#legend').innerHTML = [...Array(res.k).keys()].map(g => `<span class="item">${swatch(g)} Group ${g + 1}: ${esc(groupName(res, b.attrs, g))} (${res.profiles[g].members.length})</span>`).join('');
+    const lowFid = res.mapFidelity.map((f, i) => [f, i]).filter(([f]) => f < 0.4).map(([, i]) => b.rows[i].name);
+    $('#mapNote').innerHTML = pcaMode ? `Hover a marker for its values. ${lowFid.length ? 'Read these positions with care, because less than 40% of their profile falls on these two axes: ' + lowFid.map(esc).join(', ') + '. ' : ''}Both axes use the same scale, so distance on the map is comparable in every direction.` : 'Hover a marker for its values.';
+  }
+
+  // ---------- groups ----------
+  function groupTraits(res, attrs, g, n = 3) {
+    const z = res.profiles[g].zMeans;
+    return attrs.map((a, j) => ({ a, z: z[j] })).filter(t => Math.abs(t.z) >= 0.5).sort((x, y) => Math.abs(y.z) - Math.abs(x.z)).slice(0, n);
+  }
+  function traitWord(t) { return (t.z > 0 ? (t.a.hi || 'high ' + (t.a.short || t.a.label)) : (t.a.lo || 'low ' + (t.a.short || t.a.label))); }
+  function groupName(res, attrs, g) {
+    const tr = groupTraits(res, attrs, g, 2);
+    if (!tr.length) return 'near the industry average';
+    const s = tr.map(traitWord).join(', ');
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  function renderGroups(ind, b, res) {
+    const html = [];
+    for (let g = 0; g < res.k; g++) {
+      const pr = res.profiles[g];
+      const tr = groupTraits(res, b.attrs, g, 4);
+      const stab = res.groupStability[g];
+      const mem = pr.members.map(i => {
+        const s = res.silhouette.values[i];
+        const flag = s < 0 ? '<span class="flag">borderline</span>' : '';
+        return `<li>${esc(b.rows[i].name)}${b.rows[i].c.user ? ' <span class="badge user">added</span>' : ''}${flag}</li>`;
+      }).join('');
+      html.push(`<div class="group"><h3>${swatch(g)} Group ${g + 1}: ${esc(groupName(res, b.attrs, g))}</h3>
+        <div class="traits">${tr.length ? tr.map(t => `${esc(t.a.short || t.a.label)} ${signed(t.z, 1)} SD`).join(' · ') : 'No attribute is more than half an SD from average.'}</div>
+        <ul>${mem}</ul>
+        <div class="stab">${stab === null ? 'Single member, so no stability score.' : `Stability ${Math.round(stab * 100)}%: members stayed together in ${Math.round(stab * 100)}% of resamples.`}</div></div>`);
+    }
+    $('#groups').innerHTML = html.join('');
+  }
+
+  // ---------- heatmap ----------
+  function divColor(z) {
+    const t = Math.max(-1, Math.min(1, z / 2)); // ±2 SD saturates
+    const mid = [239, 239, 239], hi = [220, 60, 61], lo = [35, 112, 205];
+    const end = t >= 0 ? hi : lo, a = Math.abs(t);
+    const c = mid.map((m, i) => Math.round(m + (end[i] - m) * a));
+    const lum = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+    return { bg: `rgb(${c.join(',')})`, ink: lum < 0.5 ? '#fff' : '#191919' };
+  }
+  function renderHeatmap(ind, b, res) {
+    let h = '<table class="data heat"><thead><tr><th class="name">Group</th>' + b.attrs.map(a => `<th>${esc(a.short || a.label)}</th>`).join('') + '</tr></thead><tbody>';
+    for (let g = 0; g < res.k; g++) {
+      h += `<tr><td class="name" style="text-align:left;white-space:nowrap">${swatch(g)} Group ${g + 1}</td>`;
+      res.profiles[g].zMeans.forEach((z, j) => {
+        const c = divColor(z), med = res.profiles[g].rawMedians[j];
+        h += `<td style="background:${c.bg};color:${c.ink}" title="median ${fmt(med, b.attrs[j].fmt)}">${signed(z, 1)}<br><span style="font-size:11px;opacity:.85">med ${fmt(med, b.attrs[j].fmt)}</span></td>`;
+      });
+      h += '</tr>';
+    }
+    $('#heatmap').innerHTML = h + '</tbody></table>';
+  }
+
+  // ---------- small charts ----------
+  function columnChart(data, { highlight, yFmt = v => v.toFixed(2), xFmt = v => v, label }) {
+    const W = 560, H = 210, M = { t: 22, r: 10, b: 32, l: 40 };
+    const pw = W - M.l - M.r, ph = H - M.t - M.b;
+    const maxV = Math.max(0.05, ...data.map(d => d.v)), minV = Math.min(0, ...data.map(d => d.v));
+    const ticks = niceTicks(minV, maxV, 4);
+    const top = Math.max(maxV, ticks[ticks.length - 1]), bot = Math.min(minV, ticks[0]);
+    const Y = v => M.t + ph - (v - bot) / (top - bot) * ph;
+    const band = pw / data.length, bw = Math.min(24, band * 0.6);
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(label)}">`;
+    ticks.forEach(t => { s += `<line x1="${M.l}" x2="${W - M.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${t === 0 ? '#c2c2c2' : '#ececec'}"/><text x="${M.l - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="11" fill="#5c5c5c">${yFmt(t)}</text>`; });
+    data.forEach((d, i) => {
+      const cx = M.l + band * i + band / 2, y = Y(Math.max(0, d.v)), y0 = Y(Math.min(0, d.v)), hh = Math.max(1, y0 - y);
+      const hl = highlight(d);
+      const col = hl ? '#1757ac' : '#9dc8f7';
+      // 4px rounded data-end, square at baseline
+      const rr = Math.min(4, hh);
+      s += `<path d="M${cx - bw / 2},${y0}V${y + rr}Q${cx - bw / 2},${y} ${cx - bw / 2 + rr},${y}H${cx + bw / 2 - rr}Q${cx + bw / 2},${y} ${cx + bw / 2},${y + rr}V${y0}Z" fill="${col}"><title>${esc(xFmt(d.x))}: ${yFmt(d.v)}</title></path>`;
+      if (hl) s += `<text x="${cx}" y="${y - 5}" text-anchor="middle" font-size="11" font-weight="600" fill="#191919">${yFmt(d.v)}</text>`;
+      s += `<text x="${cx}" y="${H - M.b + 16}" text-anchor="middle" font-size="11" fill="#5c5c5c">${esc(xFmt(d.x))}</text>`;
+    });
+    return s + '</svg>';
+  }
+  function renderSilChart(res) {
+    $('#silChart').innerHTML = columnChart(res.byK.map(r => ({ x: r.k, v: r.silhouette })), { highlight: d => d.x === res.k, xFmt: x => 'k=' + x, label: 'Silhouette by k' }) +
+      `<p class="note">Dark bar = the k used (${res.k}). Best by silhouette: k = ${res.bestK} (${res.byK.find(r => r.k === res.bestK).silhouette.toFixed(2)}). Rough guide: above 0.5 strong structure, 0.25 to 0.5 real but overlapping groups, below 0.25 weak.</p>`;
+  }
+  function renderScree(res) {
+    const ev = res.pca.explained;
+    let cum = 0;
+    $('#screeChart').innerHTML = columnChart(ev.map((v, i) => ({ x: i + 1, v: v * 100 })), { highlight: d => d.x <= 2, yFmt: v => Math.round(v) + '%', xFmt: x => 'PC' + x, label: 'Variance explained' }) +
+      `<p class="note">Cumulative: ${ev.slice(0, 4).map((v, i) => { cum += v; return 'PC1' + (i ? '–' + (i + 1) : '') + ' ' + Math.round(cum * 100) + '%'; }).join(', ')}. Eigenvalues: ${res.pca.values.slice(0, 4).map(v => v.toFixed(2)).join(', ')} (components above 1.0 carry more than one attribute's worth of variation).</p>`;
+  }
+
+  // ---------- robustness ----------
+  const ariWord = a => (a >= 0.8 ? 'strong agreement' : a >= 0.5 ? 'moderate agreement' : a >= 0.2 ? 'weak agreement' : 'little agreement');
+  function renderRobust(ind, b, res) {
+    const neg = res.silhouette.values.map((s, i) => [s, i]).filter(([s]) => s < 0).map(([s, i]) => `${esc(b.rows[i].name)} (${s.toFixed(2)})`);
+    const drops = res.dropOne.slice().sort((x, y) => x.ari - y.ari);
+    const wardGroups = [...new Set(res.wardLabels)].map(w => res.wardLabels.map((l, i) => (l === w ? b.rows[i].name : null)).filter(Boolean));
+    let h = '<div class="robust-grid">';
+    h += `<div><h3>1. A different clustering method</h3><p>Ward hierarchical clustering, a different algorithm, cut at the same ${res.k} groups, gives an adjusted Rand index of <b>${res.wardARI.toFixed(2)}</b> against k-means (${ariWord(res.wardARI)}; 1 = identical groupings, 0 = chance).</p>${res.wardARI < 0.999 ? `<p class="note">Ward's groups: ${wardGroups.map(g => '[' + g.map(esc).join(', ') + ']').join(' ')}</p>` : ''}</div>`;
+    h += `<div><h3>2. Resampling the competitors</h3><p>The competitor list was resampled with replacement 200 times and re-clustered. Group stability: ${res.groupStability.map((s, g) => `G${g + 1} ${s === null ? 'n/a' : Math.round(s * 100) + '%'}`).join(', ')}. Above about 75% means the group holds up even when the sample changes.</p></div>`;
+    h += `<div><h3>3. Borderline members</h3><p>${neg.length ? 'These have a negative silhouette, so they sit closer to another group on average than to their own: ' + neg.join(', ') + '.' : 'No competitor has a negative silhouette, so every one is closer to its own group than to any other on average.'}</p></div>`;
+    h += `<div><h3>4. Do the two map axes decide the groups?</h3><p>Clustering on only PC1 and PC2 instead of all ${b.attrs.length} attributes gives an adjusted Rand index of <b>${res.pcOnlyARI.toFixed(2)}</b> against the full solution. ${res.pcOnlyARI >= 0.8 ? 'The map tells nearly the whole story.' : 'The groups use information the 2-D map cannot show, which is why some hulls overlap on the map.'}</p></div>`;
+    h += '</div>';
+    if (drops.length) {
+      h += `<h3 style="margin-top:14px">5. Which attributes drive the grouping?</h3><p class="sub">Each attribute dropped in turn, then re-clustered with the same k. A low score means the grouping depends heavily on that attribute.</p>`;
+      h += '<table class="data" style="max-width:640px"><thead><tr><th class="name">Attribute dropped</th><th>Agreement with full solution (ARI)</th><th class="name">Reading</th></tr></thead><tbody>' +
+        drops.map(d => `<tr><td class="name">${esc(d.label)}</td><td>${d.ari.toFixed(2)}</td><td class="name">${d.ari >= 0.8 ? 'groups barely change' : d.ari >= 0.5 ? 'some members move' : 'grouping depends on it'}</td></tr>`).join('') + '</tbody></table>';
+    }
+    $('#robust').innerHTML = h;
+  }
+
+  // ---------- table ----------
+  function cellSource(c, a) {
+    let s = c.s && c.s[a.key];
+    if (!s && c.src) s = c.src; // user-added: one URL for all
+    if (!s && a.source) s = [a.source.url, a.source.name];
+    if (!s) return null;
+    if (typeof s === 'string') return { url: s, note: '' };
+    return { url: s[0], note: s[1] || '' };
+  }
+  function renderTable(ind, b, res) {
+    const imputed = new Set(res ? res.prep.imputed.map(([i, j]) => b.rows[i].name + '|' + b.attrs[j].key) : []);
+    const groupOf = {}; if (res) b.rows.forEach((r, i) => (groupOf[r.name] = res.labels[i]));
+    let h = '<table class="data"><thead><tr><th class="name">Use</th><th class="name">Competitor</th><th class="name">Group</th>';
+    b.attrsAll.forEach(a => {
+      const on = !b.offA.has(a.key);
+      h += `<th class="${on ? '' : 'off'}" title="${esc(a.definition || '')}"><input type="checkbox" class="colchk" data-key="${esc(a.key)}" ${on ? 'checked' : ''} aria-label="Use ${esc(a.label)}">${esc(a.label)}${a.log ? '<br><span style="font-weight:400">log scale</span>' : ''}${a.dimension ? `<br><span style="font-weight:400;font-style:italic">${esc(a.dimension)}</span>` : ''}</th>`;
+    });
+    h += '<th class="name"></th></tr></thead><tbody>';
+    b.rowsAll.forEach(r => {
+      const g = groupOf[r.name];
+      h += `<tr class="${r.on ? '' : 'off'}"><td><input type="checkbox" class="rowchk" data-name="${esc(r.name)}" ${r.on ? 'checked' : ''} aria-label="Use ${esc(r.name)}"></td>`;
+      h += `<td class="name">${r.c.url ? `<a href="${esc(r.c.url)}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name)}${r.c.user ? '<span class="badge user">added</span>' : ''}</td>`;
+      h += `<td class="name" style="white-space:nowrap">${g === undefined ? '–' : swatch(g) + ' ' + (g + 1)}</td>`;
+      b.attrsAll.forEach(a => {
+        const v = r.c.v[a.key];
+        const src = cellSource(r.c, a);
+        const imp = imputed.has(r.name + '|' + a.key);
+        const est = src && /^est/i.test(src.note);
+        h += `<td class="${imp ? 'imputed' : ''}" ${imp ? 'title="Missing: filled with the median for the analysis"' : ''}>${fmt(v, a.fmt)}${est ? '<span class="badge est" title="Estimate">est</span>' : ''}${src && src.url ? `<a class="src" href="${esc(src.url)}" target="_blank" rel="noopener" title="${esc(src.note || src.url)}">↗</a>` : ''}</td>`;
+      });
+      h += `<td class="name">${r.c.user ? `<button class="btn ghost small del" data-name="${esc(r.name)}">Remove</button>` : ''}</td></tr>`;
+    });
+    h += '</tbody></table>';
+    $('#table').innerHTML = h;
+    // definitions & sources
+    let d = '<dl class="attr-defs">';
+    b.attrsAll.forEach(a => { d += `<dt>${esc(a.label)}${a.unit ? ' (' + esc(a.unit) + ')' : ''}${a.dimension ? ' · ' + esc(a.dimension) : ''}</dt><dd>${esc(a.definition || '')}${a.source ? ` Source: ${a.source.url ? `<a href="${esc(a.source.url)}" target="_blank" rel="noopener">${esc(a.source.name)}</a>` : esc(a.source.name)}.` : ''}</dd>`; });
+    d += '</dl>';
+    if (ind.caveats && ind.caveats.length) d += '<div class="warnbox"><b>Data caveats.</b> ' + ind.caveats.map(esc).join(' ') + '</div>';
+    $('#attrDefs').innerHTML = d;
+    // events
+    $('#table').querySelectorAll('.rowchk').forEach(cb => cb.addEventListener('change', () => {
+      const s = new Set(store.offRows[ind.id] || []); cb.checked ? s.delete(cb.dataset.name) : s.add(cb.dataset.name);
+      store.offRows[ind.id] = [...s]; saveStore(); run();
+    }));
+    $('#table').querySelectorAll('.colchk').forEach(cb => cb.addEventListener('change', () => {
+      const s = new Set(store.offAttrs[ind.id] || []); cb.checked ? s.delete(cb.dataset.key) : s.add(cb.dataset.key);
+      store.offAttrs[ind.id] = [...s]; saveStore(); run();
+    }));
+    $('#table').querySelectorAll('.del').forEach(btn => btn.addEventListener('click', () => {
+      store.additions[ind.id] = (store.additions[ind.id] || []).filter(c => c.name !== btn.dataset.name); saveStore(); run();
+    }));
+  }
+
+  // ---------- method ----------
+  function renderMethod(ind, b, res) {
+    const logs = b.attrs.filter(a => a.log).map(a => a.short || a.label);
+    const ordinal = b.attrs.filter(a => a.scale === 'ordinal' || a.fmt === 'yn').map(a => a.short || a.label);
+    const imp = res.prep.imputed.length;
+    $('#method').innerHTML = `<div class="method">
+<h3>What the tool does, step by step</h3>
+<ol>
+<li><b>Transform.</b> Skewed attributes (${logs.length ? esc(logs.join(', ')) : 'none here'}) are log-transformed, so one giant does not stretch the scale and squash everyone else together.</li>
+<li><b>Standardize.</b> Each attribute is converted to z-scores (mean 0, SD 1). Otherwise the attribute with the biggest units, like dollars of revenue, would dominate every distance.${imp ? ` ${imp} missing value${imp > 1 ? 's were' : ' was'} filled with the attribute median (shaded in the table).` : ''}</li>
+<li><b>PCA picks the axes.</b> Principal component analysis on the correlation matrix finds the direction of greatest variation (PC1) and the next one at right angles to it (PC2). Nobody chooses the axes; they are whatever combination of attributes spreads the competitors out the most. Here they capture ${Math.round((res.pca.explained[0] + (res.pca.explained[1] || 0)) * 100)}% of the variation.</li>
+<li><b>k-means finds the groups.</b> k-means with k-means++ starts and 100 restarts runs on <i>all</i> ${b.attrs.length} standardized attributes, not just the two map axes, so the 2-D picture cannot decide the groups. k is the value from 2 to ${res.kMax} with the highest mean silhouette, unless you override it.</li>
+<li><b>Check the groups.</b> Ward hierarchical clustering cross-checks k-means, 200 bootstrap resamples measure stability, and dropping each attribute in turn shows what drives the result.</li>
+</ol>
+<h3>Why PCA and k-means together</h3>
+<p>PCA alone gives honest axes but no boundaries, so someone would still circle the groups by eye. k-means alone gives groups but no picture. Together, the data picks both the axes and the groups. PCA is preferred over picking two attributes because the attributes are correlated, so any two raw attributes repeat information and hide the rest. k-means is preferred over hierarchical clustering as the main method because it optimizes a clear objective (tight groups) and is stable with this many competitors. Ward is kept as a check because it builds groups differently and makes no use of random starts.</p>
+<h3>Limits, stated plainly</h3>
+<ul>
+<li><b>Small sample.</b> With ${b.rows.length} competitors, one added or removed brand can move a group boundary. The stability scores show where that matters.</li>
+<li><b>The attributes are a choice.</b> The groups can only reflect what was measured. Untick a column to see how much the map depends on it.</li>
+${ordinal.length ? `<li><b>Coded scales.</b> ${esc(ordinal.join(', '))} ${ordinal.length > 1 ? 'are' : 'is a'} coded score${ordinal.length > 1 ? 's' : ''}, treated as evenly spaced numbers. That is an approximation.</li>` : ''}
+<li><b>k-means assumptions.</b> k-means looks for round groups of similar spread and gives every competitor a group, even a true outlier. A one-member group usually means "outlier", not "strategic group".</li>
+<li><b>The map is a projection.</b> PCA keeps ${Math.round((res.pca.explained[0] + (res.pca.explained[1] || 0)) * 100)}% of the variation. The rest is invisible on the map, so two markers that look close can still differ on the other components.</li>
+<li><b>Point-in-time public data.</b> Values come from public sources on the dates shown. Some are estimates and are labelled "est" in the table.</li>
+</ul></div>`;
+  }
+
+  // ---------- dialogs: add competitor ----------
+  function openAdd() {
+    const ind = current.ind;
+    $('#addIndName').textContent = ind.name;
+    $('#addFields').innerHTML = ind.attributes.map(a => `<label class="field">${esc(a.label)}${a.unit ? ' (' + esc(a.unit) + ')' : ''}<input name="v_${esc(a.key)}" type="number" step="any" title="${esc(a.definition || '')}"></label>`).join('');
+    $('#formAdd').reset();
+    $('#dlgAdd').showModal();
+  }
+  function submitAdd() {
+    const f = $('#formAdd'), ind = current.ind;
+    const name = f.name.value.trim(); if (!name) return;
+    const v = {}; ind.attributes.forEach(a => { const x = f['v_' + a.key].value; v[a.key] = x === '' ? null : +x; });
+    const url = f.url.value.trim(), note = f.note.value.trim();
+    const comp = { name: dedupeName(name, ind), v, src: url ? [url, note || 'added by user'] : null, note, url: url || undefined };
+    store.additions[ind.id] = (store.additions[ind.id] || []).concat([comp]); saveStore(); run();
+  }
+  function dedupeName(name, ind) {
+    const names = new Set(buildRows(ind).rowsAll.map(r => r.name)); let n = name, i = 2;
+    while (names.has(n)) n = name + ' (' + i++ + ')';
+    return n;
+  }
+
+  // ---------- dialogs: new industry (CSV/TSV) ----------
+  function parseDelimited(text) {
+    const lines = text.replace(/\r/g, '').split('\n').filter(l => l.trim());
+    if (!lines.length) return [];
+    const delim = lines[0].includes('\t') ? '\t' : ',';
+    return lines.map(line => {
+      const out = []; let cur = '', q = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (q) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+        else if (ch === '"') q = true; else if (ch === delim) { out.push(cur); cur = ''; } else cur += ch;
+      }
+      out.push(cur); return out.map(s => s.trim());
+    });
+  }
+  const toNum = s => { if (s === undefined || s === null) return null; const t = String(s).replace(/[$,%\s]/g, ''); if (t === '' || t === '-' || /^n\/?a$/i.test(t)) return null; const v = +t; return isFinite(v) ? v : NaN; };
+  function buildIndustryFromTable(name, rows) {
+    if (rows.length < 2) throw new Error('Paste a header row plus at least 4 competitor rows.');
+    const head = rows[0];
+    const lower = head.map(h => h.toLowerCase());
+    const nameCol = lower.indexOf('name') >= 0 ? lower.indexOf('name') : 0;
+    const srcCol = lower.findIndex(h => h === 'source' || h === 'url' || h === 'source url');
+    const noteCol = lower.indexOf('note');
+    const attrs = [];
+    head.forEach((h, j) => {
+      if (j === nameCol || j === srcCol || j === noteCol || lower[j] === 'group') return;
+      let label = h, log = false;
+      if (/^log:/i.test(label)) { log = true; label = label.slice(4).trim(); }
+      if (!label) return;
+      attrs.push({ col: j, key: 'a' + j, label, short: label.length > 22 ? label.slice(0, 21) + '…' : label, log, fmt: '' });
+    });
+    const comps = rows.slice(1).filter(r => (r[nameCol] || '').trim()).map(r => {
+      const v = {}; const bad = [];
+      attrs.forEach(a => { const x = toNum(r[a.col]); if (Number.isNaN(x)) bad.push(a.label); v[a.key] = Number.isNaN(x) ? null : x; });
+      const url = srcCol >= 0 ? r[srcCol] : '';
+      return { name: r[nameCol].trim(), v, src: url ? [url, noteCol >= 0 ? r[noteCol] : 'user source'] : null, url: url || undefined, bad };
+    });
+    // drop non-numeric columns entirely
+    const numericAttrs = attrs.filter(a => comps.filter(c => c.v[a.key] !== null).length >= Math.max(2, comps.length / 2));
+    if (comps.length < 4) throw new Error('Need at least 4 competitors (rows).');
+    if (numericAttrs.length < 2) throw new Error('Need at least 2 numeric attribute columns. Check that numbers are plain (e.g. 12.5, $3, 40%).');
+    numericAttrs.forEach(a => { delete a.col; });
+    comps.forEach(c => delete c.bad);
+    return { id: 'custom-' + Date.now().toString(36), name, custom: true, entity: 'competitors', blurb: 'Your own data, entered in this browser.', collected: new Date().toLocaleDateString(), attributes: numericAttrs, competitors: comps, caveats: ['Values and sources were entered by the user of this browser.'] };
+  }
+  const TEMPLATE = `name,log:Locations,Avg drink price ($),Menu items,Google rating,log:Instagram followers,Drive-thru share (%),source
+Example Coffee A,120,5.25,48,4.4,52000,80,https://example.com/a
+Example Coffee B,8,6.10,22,4.7,9100,0,https://example.com/b
+Example Coffee C,2400,4.35,95,4.0,880000,95,https://example.com/c
+Example Coffee D,35,5.80,30,4.6,41000,20,https://example.com/d
+Example Coffee E,15,6.50,18,4.8,15000,0,https://example.com/e
+Example Coffee F,640,4.80,70,4.2,210000,90,https://example.com/f`;
+
+  // ---------- export ----------
+  function exportCSV() {
+    const { ind, b, res } = current;
+    const q = s => { s = String(s ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const head = ['name'].concat(b.attrsAll.map(a => (a.log ? 'log:' : '') + a.label), ['group', 'source']);
+    const groupOf = {}; if (res) b.rows.forEach((r, i) => (groupOf[r.name] = res.labels[i] + 1));
+    const lines = [head.map(q).join(',')].concat(b.rowsAll.map(r => [r.name].concat(b.attrsAll.map(a => r.c.v[a.key] ?? ''), [groupOf[r.name] ?? '', r.c.url || '']).map(q).join(',')));
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = ind.id + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  // ---------- wiring ----------
+  function init() {
+    const hashId = location.hash.slice(1);
+    state.id = findIndustry(hashId) ? hashId : (CMT.industries[0] && CMT.industries[0].id);
+    populateIndustrySelect();
+    $('#industry').addEventListener('change', e => { state.id = e.target.value; state.k = 'auto'; run(); });
+    $('#kSelect').addEventListener('change', e => { state.k = e.target.value; run(); });
+    $('#axisMode').addEventListener('change', e => { state.axisMode = e.target.value; $('#attrAxes').classList.toggle('hidden', state.axisMode !== 'attrs'); renderMap(current.ind, current.b, current.res); });
+    $('#xAttr').addEventListener('change', e => { state.xAttr = e.target.value; renderMap(current.ind, current.b, current.res); });
+    $('#yAttr').addEventListener('change', e => { state.yAttr = e.target.value; renderMap(current.ind, current.b, current.res); });
+    $('#showArrows').addEventListener('change', e => { state.arrows = e.target.checked; renderMap(current.ind, current.b, current.res); });
+    $('#btnAdd').addEventListener('click', openAdd);
+    $('#formAdd').addEventListener('submit', e => { if (e.submitter && e.submitter.value === 'ok') submitAdd(); });
+    $('#btnNewInd').addEventListener('click', () => { $('#newErr').classList.add('hidden'); $('#dlgNew').showModal(); });
+    $('#btnTemplate').addEventListener('click', () => { const f = $('#formNew'); f.csv.value = TEMPLATE; if (!f.indName.value) f.indName.value = 'Example: regional coffee chains (made-up data)'; });
+    $('#formNew').addEventListener('submit', e => {
+      if (!e.submitter || e.submitter.value !== 'ok') return;
+      const f = $('#formNew');
+      try {
+        const ind = buildIndustryFromTable(f.indName.value.trim() || 'My industry', parseDelimited(f.csv.value));
+        store.custom.push(ind); saveStore(); state.id = ind.id; state.k = 'auto'; populateIndustrySelect(); run();
+      } catch (err) { e.preventDefault(); const p = $('#newErr'); p.textContent = err.message; p.classList.remove('hidden'); }
+    });
+    $('#btnExport').addEventListener('click', exportCSV);
+    $('#btnPrint').addEventListener('click', () => window.print());
+    window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (findIndustry(id) && id !== state.id) { state.id = id; state.k = 'auto'; populateIndustrySelect(); run(); } });
+    let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => current && current.res && renderMap(current.ind, current.b, current.res), 150); });
+    run();
+    // custom industries can be deleted from the intro
+    document.addEventListener('click', e => {
+      if (e.target && e.target.id === 'delInd') {
+        store.custom = store.custom.filter(i => i.id !== state.id); delete store.additions[state.id]; saveStore();
+        state.id = CMT.industries[0].id; populateIndustrySelect(); run();
+      }
+    });
+  }
+  // add delete button for custom industries
+  const _renderIntro = renderIntro;
+  renderIntro = function (ind, b) { _renderIntro(ind, b); if (ind.custom) $('#industryIntro').insertAdjacentHTML('beforeend', '<button class="btn ghost small" id="delInd">Delete this industry</button>'); };
+
+  window.CMTApp = { state, run, get current() { return current; } };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
