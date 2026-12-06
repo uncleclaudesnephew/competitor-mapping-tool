@@ -194,3 +194,17 @@ table.data.evidence td:nth-child(2) { width: 32%; }
 .ins.feature .eyebrow .ico { background: #ffe9c2; color: #8a5300; }
 @media print { .insights { grid-template-columns: 1fr 1fr; } .sec-head.under { display: none; } }
 .findings { position: static; max-height: none; overflow: visible; }
+/* print: no split boxes. Small boxes never break; long tab sections print unboxed, each on its own page. */
+@media print {
+  @page { size: Letter; margin: 0.45in; }
+  .hero .card, .insights-card, .gitem, .ins, .group, .robust-grid > div, .attr-defs div, .warnbox, table.heat, table.data tr, .method li, .axis-item, .chart-block, #screeChart, #silChart, #elbowChart, svg { break-inside: avoid; page-break-inside: avoid; }
+  h1, h2, h3, .sub { break-after: avoid; page-break-after: avoid; }
+  p, li { orphans: 3; widows: 3; }
+  .hero > .findings { break-before: page; }
+  .insights-card { break-before: page; }
+  .tabpanel { break-before: page; border: none !important; box-shadow: none !important; padding: 0 !important; background: transparent; }
+  .grid-2 { display: block; }
+  .grid-2 > div + div { margin-top: 18px; }
+  table.data thead { display: table-header-group; }
+  .insights { grid-template-columns: 1fr 1fr; }
+}
