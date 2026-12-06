@@ -1,4 +1,4 @@
-/* Eyes Only: UI. Reads CMT.industries, runs CMTStats.analyze, draws everything. */
+/* Rival Radar: UI. Reads CMT.industries, runs CMTStats.analyze, draws everything. */
 (function () {
   'use strict';
   const S = window.CMTStats;

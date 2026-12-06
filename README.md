@@ -1,6 +1,6 @@
-# Eyes Only
+# Rival Radar
 
-*Competitor intel, classified.* (Formerly "Strategic Group Finder".)
+*See who you really compete with.* (Formerly "Strategic Group Finder".)
 
 **Live tool:** https://uncleclaudesnephew.github.io/competitor-mapping-tool/
 
