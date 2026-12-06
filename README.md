@@ -1,6 +1,6 @@
 # Strategic Group Finder
 
-**Live tool:** https://blagodaryamnogo.github.io/competitor-mapping-tool/
+**Live tool:** https://uncleclaudesnephew.github.io/competitor-mapping-tool/
 
 Pick an industry from the dropdown (or paste your own), and the tool finds the strategic groups instead of assuming them:
 
