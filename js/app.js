@@ -233,8 +233,10 @@
     } else {
       const ji = b.attrs.findIndex(a => a.key === state.xAttr), jj = b.attrs.findIndex(a => a.key === state.yAttr);
       xa = b.attrs[ji]; ya = b.attrs[jj];
-      xs = res.prep.transformed.map(t => t[ji]); ys = res.prep.transformed.map(t => t[jj]);
-      xLabel = xa.label + (xa.log ? ' (log scale)' : ''); yLabel = ya.label + (ya.log ? ' (log scale)' : '');
+      const jit = (a, i) => (a.scale === 'ordinal' || a.fmt === 'int' && new Set(res.prep.transformed.map(t => t[b.attrs.indexOf(a)])).size <= 6) ? ((i * 0.6180339) % 1 - 0.5) * 0.36 : 0;
+      xs = res.prep.transformed.map((t, i) => t[ji] + jit(xa, i)); ys = res.prep.transformed.map((t, i) => t[jj] + jit(ya, i + 3));
+      const jl = a => (a.scale === 'ordinal' ? ' (coded; markers spread slightly so ties stay visible)' : '');
+      xLabel = xa.label + (xa.log ? ' (log scale)' : '') + jl(xa); yLabel = ya.label + (ya.log ? ' (log scale)' : '') + jl(ya);
     }
     const pad = (a) => { const mn = Math.min(...a), mx = Math.max(...a), sp = (mx - mn) || 1; return [mn - sp * 0.08, mx + sp * 0.08]; };
     let [x0, x1] = pad(xs), [y0, y1] = pad(ys);
@@ -246,10 +248,25 @@
     const X = v => M.l + (v - x0) / (x1 - x0) * pw, Y = v => M.t + ph - (v - y0) / (y1 - y0) * ph;
     // grid
     const gGrid = svgEl('g');
-    const xt = niceTicks(x0, x1, Math.max(4, Math.round(pw / 110))), yt = niceTicks(y0, y1, Math.max(4, Math.round(ph / 80)));
-    const tickLbl = (v, a) => { if (!a) return (+v.toFixed(2)).toString(); const raw = a.log ? Math.pow(10, v) - (res.prep.offsets[b.attrs.indexOf(a)] || 0) : v; return fmt(raw, a.fmt); };
-    xt.forEach(v => { gGrid.appendChild(svgEl('line', { x1: X(v), x2: X(v), y1: M.t, y2: M.t + ph, stroke: Math.abs(v) < 1e-9 && pcaMode ? '#c2c2c2' : '#ececec', 'stroke-width': 1 })); const t = svgEl('text', { x: X(v), y: M.t + ph + 16, 'text-anchor': 'middle', 'font-size': 11, fill: '#5c5c5c' }); t.textContent = tickLbl(v, xa); gGrid.appendChild(t); });
-    yt.forEach(v => { gGrid.appendChild(svgEl('line', { x1: M.l, x2: M.l + pw, y1: Y(v), y2: Y(v), stroke: Math.abs(v) < 1e-9 && pcaMode ? '#c2c2c2' : '#ececec', 'stroke-width': 1 })); const t = svgEl('text', { x: M.l - 8, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#5c5c5c' }); t.textContent = tickLbl(v, ya); gGrid.appendChild(t); });
+    // ticks: PCA units, or real attribute units (log attributes get 1-2-5 ticks, coded scales get whole numbers)
+    const attrTicks = (a, lo, hi, count) => {
+      if (!a) return niceTicks(lo, hi, count).map(v => ({ pos: v, label: (+v.toFixed(2)).toString() }));
+      const j = b.attrs.indexOf(a), off = res.prep.offsets[j] || 0;
+      if (a.log) {
+        const rawLo = Math.pow(10, lo) - off, rawHi = Math.pow(10, hi) - off, out = [];
+        for (let e = -4; e <= 9; e++) for (const m of [1, 2, 5]) { const v = m * Math.pow(10, e); if (v >= Math.max(rawLo, 1e-9) && v <= rawHi) out.push(v); }
+        if (off && rawLo <= 0 && rawHi >= 0) out.unshift(0);
+        const thin = out.length > count * 1.6 ? out.filter(v => /^[15]/.test(v.toExponential())) : out;
+        return thin.map(v => ({ pos: Math.log10(v + off), label: fmt(v, a.fmt) }));
+      }
+      if (a.scale === 'ordinal' || (a.fmt === 'int' && hi - lo <= 12)) {
+        const out = []; for (let v = Math.ceil(lo) + 0; v <= Math.floor(hi); v++) out.push({ pos: v, label: fmt(v + 0, a.fmt) }); return out;
+      }
+      return niceTicks(lo, hi, count).map(v => ({ pos: v, label: fmt(v, a.fmt) }));
+    };
+    const xt = attrTicks(xa, x0, x1, Math.max(4, Math.round(pw / 110))), yt = attrTicks(ya, y0, y1, Math.max(4, Math.round(ph / 80)));
+    xt.forEach(({ pos: v, label }) => { gGrid.appendChild(svgEl('line', { x1: X(v), x2: X(v), y1: M.t, y2: M.t + ph, stroke: Math.abs(v) < 1e-9 && pcaMode ? '#c2c2c2' : '#ececec', 'stroke-width': 1 })); const t = svgEl('text', { x: X(v), y: M.t + ph + 16, 'text-anchor': 'middle', 'font-size': 11, fill: '#5c5c5c' }); t.textContent = label; gGrid.appendChild(t); });
+    yt.forEach(({ pos: v, label }) => { gGrid.appendChild(svgEl('line', { x1: M.l, x2: M.l + pw, y1: Y(v), y2: Y(v), stroke: Math.abs(v) < 1e-9 && pcaMode ? '#c2c2c2' : '#ececec', 'stroke-width': 1 })); const t = svgEl('text', { x: M.l - 8, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#5c5c5c' }); t.textContent = label; gGrid.appendChild(t); });
     gGrid.appendChild(svgEl('rect', { x: M.l, y: M.t, width: pw, height: ph, fill: 'none', stroke: '#c2c2c2' }));
     svg.appendChild(gGrid);
     // axis titles and ends

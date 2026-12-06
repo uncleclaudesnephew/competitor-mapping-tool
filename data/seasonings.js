@@ -118,7 +118,7 @@ CMT.register({
     "mass_retail": 1,
     "geo": 2,
     "age": 15,
-    "stores": 0
+    "stores": 1
    },
    "s": {
     "price_oz": [
@@ -146,12 +146,12 @@ CMT.register({
      "estimate (LLM-assisted research): US distribution"
     ],
     "age": [
-     "https://www.jacobsensalt.com/",
-     "estimate (LLM-assisted research): founded 2011"
+     "https://jacobsensalt.com/pages/about-us",
+     "About page: 'Founded in 2011'"
     ],
     "stores": [
-     "https://www.jacobsensalt.com/",
-     "estimate (LLM-assisted research): "
+     "https://jacobsensalt.com/pages/about-us",
+     "About page: Netarts Bay Gift Shop, Tillamook OR"
     ]
    }
   },
@@ -242,8 +242,8 @@ CMT.register({
      "estimate (LLM-assisted research): US"
     ],
     "age": [
-     "https://www.celticseasalt.com/",
-     "estimate (LLM-assisted research): founded 1976"
+     "https://www.celticseasalt.com/about-us",
+     "About page: 'founded in 1976 by Dr. Jacques Delangre'"
     ],
     "stores": [
      "https://www.celticseasalt.com/",
@@ -261,7 +261,7 @@ CMT.register({
     "premium": 1,
     "mass_retail": 2,
     "geo": 2,
-    "age": 68,
+    "age": 67,
     "stores": 1
    },
    "s": {
@@ -290,12 +290,12 @@ CMT.register({
      "estimate (LLM-assisted research): US national"
     ],
     "age": [
-     "https://redmondrealsalt.com/",
-     "estimate (LLM-assisted research): 1958"
+     "https://www.visitutah.com/articles/mighty-mineral",
+     "Visit Utah: Bosshardt brothers began digging in 1959"
     ],
     "stores": [
-     "https://redmondrealsalt.com/",
-     "estimate (LLM-assisted research): Heber, UT store"
+     "https://www.visitutah.com/articles/mighty-mineral",
+     "Visit Utah: Redmond Heritage Farms Store, Salt Lake City"
     ]
    }
   },
@@ -474,16 +474,16 @@ CMT.register({
      "scraped: no origin/organic claims"
     ],
     "mass_retail": [
-     "https://www.spiceology.com/",
-     "estimate (LLM-assisted research): some grocers + foodservice"
+     "https://spiceology.com/pages/about-us",
+     "About page: retail program, store locator and foodservice distributors (not national mass grocery)"
     ],
     "geo": [
      "https://www.spiceology.com/",
      "estimate (LLM-assisted research): US online"
     ],
     "age": [
-     "https://www.spiceology.com/",
-     "estimate (LLM-assisted research): founded 2013"
+     "https://spiceology.com/pages/about-us",
+     "About page: began at Spokane farmers' markets in 2013"
     ],
     "stores": [
      "https://www.spiceology.com/",
@@ -530,12 +530,12 @@ CMT.register({
      "US online"
     ],
     "age": [
-     "https://www.thespicehouse.com/",
-     "estimate (LLM-assisted research): founded 1957"
+     "https://www.thespicehouse.com/pages/about",
+     "'Since 1957'"
     ],
     "stores": [
-     "https://www.thespicehouse.com/",
-     "estimate (LLM-assisted research): ~4 Chicago-area shops"
+     "https://thespicehouse.com/pages/stores-locations",
+     "Store page lists 4: Chicago, Naperville, Evanston, Milwaukee"
     ]
    }
   },
@@ -550,7 +550,7 @@ CMT.register({
     "mass_retail": 0,
     "geo": 1,
     "age": 40,
-    "stores": 45
+    "stores": 49
    },
    "s": {
     "price_oz": [
@@ -578,12 +578,12 @@ CMT.register({
      "US"
     ],
     "age": [
-     "https://www.penzeys.com/",
-     "estimate (LLM-assisted research): founded 1986"
+     "https://en.wikipedia.org/wiki/Penzeys_Spices",
+     "Wikipedia: founded 1986"
     ],
     "stores": [
-     "https://www.penzeys.com/",
-     "scraped: store locator; count estimate ~45"
+     "https://en.wikipedia.org/wiki/Penzeys_Spices",
+     "Wikipedia infobox: 49 locations"
     ]
    }
   },
@@ -877,15 +877,51 @@ CMT.register({
   }
  ],
  "caveats": [
-  "About half of the values were read directly from brand websites or retailer listings; the rest are LLM-assisted research estimates, marked est, with the page where they can be checked.",
-  "Coded scores (sourcing claims, grocery reach, footprint) are judgement calls using the rules in the definitions."
+  "Values were read from brand websites, retailer listings and Wikipedia between 5 and 6 Dec 2026. Values marked est are LLM-assisted estimates that link to the page where they can be checked; untick a column to see how much the map depends on it.",
+  "Coded scores (sourcing claims, grocery reach, footprint) are judgement calls that follow the rules in the definitions."
  ],
  "groupNames": [
-  {"members": ["Jacobsen Salt Co.","Spiceology","Spicewalla","Kosmos Q","Simply Organic"], "name": "Modern flavor brands"},
-  {"members": ["Maldon","Celtic Sea Salt","Redmond Real Salt","Morton Salt"], "name": "Salt houses"},
-  {"members": ["Burlap & Barrel","Diaspora Co.","Flatiron Pepper Co."], "name": "Single-origin importers"},
-  {"members": ["The Spice House","Penzeys"], "name": "Spice shops with own stores"},
-  {"members": ["McCormick","Badia"], "name": "Mass spice giants"}
+  {
+   "members": [
+    "Jacobsen Salt Co.",
+    "Spiceology",
+    "Spicewalla",
+    "Kosmos Q",
+    "Simply Organic"
+   ],
+   "name": "Modern flavor brands"
+  },
+  {
+   "members": [
+    "Maldon",
+    "Celtic Sea Salt",
+    "Redmond Real Salt",
+    "Morton Salt"
+   ],
+   "name": "Salt houses"
+  },
+  {
+   "members": [
+    "Burlap & Barrel",
+    "Diaspora Co.",
+    "Flatiron Pepper Co."
+   ],
+   "name": "Single-origin importers"
+  },
+  {
+   "members": [
+    "The Spice House",
+    "Penzeys"
+   ],
+   "name": "Spice shops with own stores"
+  },
+  {
+   "members": [
+    "McCormick",
+    "Badia"
+   ],
+   "name": "Mass spice giants"
+  }
  ],
  "reading": {
   "pc1": "Mass-market heritage versus young premium. Left: old brands sold in every grocery store and abroad, heavy on salt. Right: young brands charging far more per ounce.",
